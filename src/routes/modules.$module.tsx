@@ -7,11 +7,11 @@ import { DataWorkspace } from "@/components/kendai/data-workspace";
 import { CreativeWorkspace } from "@/components/kendai/creative-workspace";
 import { ProjectWorkspace } from "@/components/kendai/project-workspace";
 import { KnowledgeWorkspace } from "@/components/kendai/knowledge-workspace";
-import { DeveloperWorkspace } from "@/components/kendai/developer-workspace";
+import { RoleDashboard } from "@/components/kendai/role-dashboard";
 export const Route = createFileRoute("/modules/$module")({
   head: ({ params }) => {
     const m = modules.find(m => m.id === params.module);
-    if(params.module==="developer")return metadata("Developer Console","Pengelolaan teknis KendAI untuk akun berwenang.");
+    if(params.module==="developer"||params.module==="dashboard")return metadata("Dashboard KendAI","Ruang kerja berdasarkan role akun.");
     if(params.module==="knowledge")return metadata("Perpustakaan dokumen","Academic Knowledge Base KendAI");
     return metadata(m?.name ?? "Agent KendAI", m?.description ?? "Ruang kerja agent akademik KendAI.");
   },
@@ -21,7 +21,7 @@ function Module() {
   const { module } = Route.useParams();
   const m = modules.find(m => m.id === module);
   const agent = availableAgent(module);
-  if(module==="developer")return <DeveloperWorkspace/>;
+  if(module==="developer"||module==="dashboard")return <RoleDashboard/>;
   if(module==="knowledge")return <main className="workspace"><Button asChild variant="ghost"><Link to="/modules"><ArrowLeft/> Semua agent</Link></Button><section className="page-heading"><span className="welcome-eyebrow">KendAI Workspace</span><h1>Perpustakaan dokumen</h1><p>Kelola kutipan, sumber dan bahan akademik.</p></section><KnowledgeWorkspace/></main>;
   return (
     <main className="workspace">

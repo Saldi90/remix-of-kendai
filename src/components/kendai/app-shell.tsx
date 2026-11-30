@@ -182,7 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     Profil akademik
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => open("settings")}>Preferensi</DropdownMenuItem>
-                  {account?.isDeveloper && <DropdownMenuItem onClick={()=>void navigate({to:"/modules/$module",params:{module:"developer"}})}>Developer Console</DropdownMenuItem>}
+                  <DropdownMenuItem onClick={()=>void navigate({to:"/modules/$module",params:{module:"dashboard"}})}>Dashboard akun</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => void logout()}>Keluar</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -250,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </Link>
                     ))}
                   {("perpustakaan dokumen".includes(search.toLowerCase())) && <Link to="/modules/$module" params={{module:"knowledge"}} onClick={()=>setSidebar(false)}><Library className="size-4"/>Perpustakaan dokumen</Link>}
-                  {account?.isDeveloper && "developer console".includes(search.toLowerCase()) && <Link to="/modules/$module" params={{module:"developer"}} onClick={()=>setSidebar(false)}><Code2 className="size-4"/>Developer Console</Link>}
+                  {user && "dashboard akun manajemen".includes(search.toLowerCase()) && <Link to="/modules/$module" params={{module:"dashboard"}} onClick={()=>setSidebar(false)}><Code2 className="size-4"/>Dashboard akun</Link>}
                   {account?.isAdmin && (
                     <Link to="/admin" onClick={() => setSidebar(false)}>
                       <ShieldCheck className="size-4" />
