@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, MessageSquare } from "lucide-react";
 import { modules, metadata } from "@/lib/kendai";
 import { Button } from "@/components/ui/button";
+import { ResearchWorkspace } from "@/components/kendai/research-workspace";
 export const Route = createFileRoute("/modules/$module")({
   head: ({ params }) => {
     const m = modules.find((m) => m.id === params.module);
@@ -21,12 +22,12 @@ function Module() {
         </Link>
       </Button>
       <section className="page-heading">
-        <span className="welcome-eyebrow">COMING SOON</span>
+        <span className="welcome-eyebrow">{module === "research" ? "ACADEMIC RESEARCH · CROSSREF" : "COMING SOON"}</span>
         <h1>{m?.name ?? "Modul tidak ditemukan"}</h1>
         <p>{m?.subtitle ?? "Silakan pilih modul di AI Module Store."}</p>
         <p>{m?.description}</p>
       </section>
-      {m && (
+      {module === "research" ? <ResearchWorkspace /> : m && (
         <div className="border-t pt-6 max-w-xl space-y-5">
           <p className="text-sm text-muted-foreground leading-7">
             Modul ini belum diaktifkan. Tidak ada proses generasi atau pemotongan kredit yang

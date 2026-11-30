@@ -16,7 +16,7 @@ export function ModuleGrid({ filter = "" }: { filter?: string }) {
               <span className="module-icon">
                 <m.icon className="size-4" />
               </span>
-              <span className="module-badge">COMING SOON</span>
+              <span className="module-badge">{m.id === "research" ? "CROSSREF" : "COMING SOON"}</span>
             </div>
             <h3>{m.name}</h3>
             <p>{m.description}</p>

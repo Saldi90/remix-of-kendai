@@ -35,7 +35,7 @@ function Modules() {
       </label>
       <ModuleGrid filter={filter} />
       <p className="composer-note mt-7">
-        AI Chat tersedia. Modul khusus akan diaktifkan setelah pengujian masing-masing alur selesai.
+        Deep Research menyediakan pencarian metadata Crossref. Modul khusus lainnya masih dalam pengembangan.
       </p>
     </main>
   );

@@ -27,7 +27,7 @@ export const modules = [
     id: "research",
     name: "Deep Research",
     subtitle: "Temukan dasar bagi ide Anda.",
-    description: "Literatur, research gap & referensi terverifikasi.",
+    description: "Pencarian literatur, pemeriksaan DOI & ekspor metadata Crossref.",
     icon: Search,
     tone: "cyan",
     category: "Riset",

@@ -419,7 +419,8 @@ function ChatWorkspaceView({ id }: { id?: string }) {
               variant="ghost"
               size="sm"
               className="desktop-only text-[10px] text-muted-foreground"
-              onClick={() => toast.info("Deep Research terverifikasi belum diaktifkan.")}
+              disabled={working || documentBusy}
+              onClick={() => void navigate({ to: "/modules/$module", params: { module: "research" } })}
             >
               <Telescope className="size-3" />
               Deep Research

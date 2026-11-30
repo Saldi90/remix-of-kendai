@@ -1041,3 +1041,9 @@
 
 .composer-model-trigger .model-free-label,
 .composer-model-menu .model-free-label { font-size: 9px; }
+
+.research-workspace { max-width: 850px; margin: 0 auto 36px; }
+.research-panel, .research-result { border: 1px solid var(--border); background: var(--gradient-panel); border-radius: 12px; padding: 18px; }
+.research-result { border-left: 2px solid var(--primary); }
+.research-panel .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media(max-width: 500px) { .research-panel, .research-result { padding: 13px; } }
