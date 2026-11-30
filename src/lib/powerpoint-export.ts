@@ -1,0 +1,70 @@
+import { zip, xml, declaration as d } from "./office-package";
+
+export type SlideDraft = { title:string; bullets:string[] };
+export function extractSlides(markdown:string): SlideDraft[] {
+  if (markdown.length > 120000) return [];
+  const result: SlideDraft[] = [];
+  let current: SlideDraft | undefined;
+  let inStoryboard=false;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (/^##\s+Storyboard slide\s*$/i.test(line.trim())) { inStoryboard=true; continue; }
+    if (/^##\s+/.test(line.trim())) { inStoryboard=false; current=undefined; }
+    if (!inStoryboard) continue;
+    const heading=/^###\s+Slide\s+\d{1,2}\s*[:.\-–]\s*(.+)$/i.exec(line.trim());
+    if (heading) {
+      current={title:heading[1].replace(/\*\*/g,"").trim().slice(0,100),bullets:[]};
+      if(result.length>=12)break;
+      result.push(current); continue;
+    }
+    const bullet=/^\s*[-*]\s+(.+)$/.exec(line);
+    if(current && bullet && current.bullets.length<5) {
+      const value=bullet[1].replace(/\*\*/g,"").trim().slice(0,140);
+      if(value)current.bullets.push(value);
+    }
+  }
+  return result.filter(slide=>slide.title && slide.bullets.length);
+}
+const p="http://schemas.openxmlformats.org/presentationml/2006/main";
+const a="http://schemas.openxmlformats.org/drawingml/2006/main";
+const r="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const ns=' xmlns:p="'+p+'" xmlns:a="'+a+'" xmlns:r="'+r+'"';
+const relNs="http://schemas.openxmlformats.org/package/2006/relationships";
+const rel=(items:[string,string,string][])=>d+'<Relationships xmlns="'+relNs+'">'+items.map(([id,type,target])=>'<Relationship Id="'+id+'" Type="'+r+'/'+type+'" Target="'+target+'"/>').join("")+'</Relationships>';
+const group='<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
+const clr='<p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/>';
+const override='<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>';
+function box(id:number,x:number,y:number,w:number,h:number,lines:string[],size:number,color:string,bold=false) {
+  const paragraphs=lines.map(text=>'<a:p><a:pPr/><a:r><a:rPr lang="id-ID" sz="'+size+'" b="'+(bold?1:0)+'"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>'+xml(text)+'</a:t></a:r><a:endParaRPr lang="id-ID" sz="'+size+'"/></a:p>').join("");
+  return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Text '+id+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paragraphs+'</p:txBody></p:sp>';
+}
+function slideXml(s:SlideDraft,index:number,total:number) {
+  const content=box(2,640000,410000,11000000,950000,[s.title],3000,"F8FAFC",true)+box(3,660000,1520000,10900000,4700000,s.bullets.map(b=>"• "+b),2100,"DCE7F7")+box(4,660000,6350000,9500000,300000,["KendAI  |  Draf akademik — tinjau sumber"],1100,"67E8F9")+box(5,11000000,6350000,650000,300000,[String(index+1)+" / "+total],1100,"67E8F9");
+  return d+'<p:sld'+ns+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="0B1425"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+content+'</p:spTree></p:cSld>'+override+'</p:sld>';
+}
+const colors=[["dk1","000000"],["lt1","FFFFFF"],["dk2","0B1425"],["lt2","E2E8F0"],["accent1","22D3EE"],["accent2","818CF8"],["accent3","34D399"],["accent4","FBBF24"],["accent5","A78BFA"],["accent6","60A5FA"],["hlink","2563EB"],["folHlink","7C3AED"]];
+const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
+const font=(name:string)=>'<a:'+name+'><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:'+name+'>';
+const theme=d+'<a:theme xmlns:a="'+a+'" name="KendAI"><a:themeElements><a:clrScheme name="KendAI">'+colors.map(([key,val])=>'<a:'+key+'><a:srgbClr val="'+val+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="Arial">'+font("majorFont")+font("minorFont")+'</a:fontScheme><a:fmtScheme name="KendAI"><a:fillStyleLst>'+solid.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[9525,25400,38100].map(w=>'<a:ln w="'+w+'">'+solid+'<a:prstDash val="solid"/></a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+solid.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
+export function buildPowerPoint(slides:SlideDraft[]):Uint8Array<ArrayBuffer> {
+  if(!Array.isArray(slides)||slides.length<1||slides.length>12||slides.some(s=>!s.title.trim()||s.title.length>100||!s.bullets.length||s.bullets.length>5||s.bullets.some(b=>!b.trim()||b.length>140)))throw Error("Struktur slide belum valid.");
+  const parts:{name:string;text:string}[]=[];
+  const put=(name:string,text:string)=>parts.push({name,text});
+  const overrides=[["/ppt/presentation.xml","presentation.main"],["/ppt/slideMasters/slideMaster1.xml","slideMaster"],["/ppt/slideLayouts/slideLayout1.xml","slideLayout"],...slides.map((_,i)=>["/ppt/slides/slide"+(i+1)+".xml","slide"])];
+  put("[Content_Types].xml",d+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>'+overrides.map(([name,type])=>'<Override PartName="'+name+'" ContentType="application/vnd.openxmlformats-officedocument.presentationml.'+type+'+xml"/>').join("")+'</Types>');
+  put("_rels/.rels",rel([["rId1","officeDocument","ppt/presentation.xml"]]));
+  put("ppt/presentation.xml",d+'<p:presentation'+ns+'><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>'+slides.map((_,i)=>'<p:sldId id="'+(256+i)+'" r:id="rId'+(i+2)+'"/>').join("")+'</p:sldIdLst><p:sldSz cx="12192000" cy="6858000" type="screen16x9"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>');
+  put("ppt/_rels/presentation.xml.rels",rel([["rId1","slideMaster","slideMasters/slideMaster1.xml"],...slides.map((_,i):[string,string,string]=>["rId"+(i+2),"slide","slides/slide"+(i+1)+".xml"])]));
+  put("ppt/slideMasters/slideMaster1.xml",d+'<p:sldMaster'+ns+'><p:cSld><p:spTree>'+group+'</p:spTree></p:cSld>'+clr+'<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle/><p:bodyStyle/><p:otherStyle/></p:txStyles></p:sldMaster>');
+  put("ppt/slideMasters/_rels/slideMaster1.xml.rels",rel([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"],["rId2","theme","../theme/theme1.xml"]]));
+  put("ppt/slideLayouts/slideLayout1.xml",d+'<p:sldLayout'+ns+' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>'+group+'</p:spTree></p:cSld>'+override+'</p:sldLayout>');
+  put("ppt/slideLayouts/_rels/slideLayout1.xml.rels",rel([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]]));
+  put("ppt/theme/theme1.xml",theme);
+  slides.forEach((s,i)=>{put("ppt/slides/slide"+(i+1)+".xml",slideXml(s,i,slides.length));put("ppt/slides/_rels/slide"+(i+1)+".xml.rels",rel([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));});
+  return zip(parts);
+}
+export function downloadPowerPoint(slides:SlideDraft[]) {
+  const bytes=buildPowerPoint(slides);
+  const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
+  const link=document.createElement("a");link.href=url;link.download="kendai-presentasi.pptx";
+  try { link.click(); } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}
+}

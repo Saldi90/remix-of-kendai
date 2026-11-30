@@ -49,7 +49,7 @@ export const modules = [
     id: "slides",
     name: "Slides Agent",
     subtitle: "Ide hebat, presentasi memikat.",
-    description: "Storyboard, outline slide & catatan penyaji.",
+    description: "Storyboard, catatan penyaji & ekspor PowerPoint editable.",
     icon: Presentation,
     tone: "amber",
     category: "Kreatif",
@@ -72,7 +72,7 @@ export function availableAgent(id: string): Specialist | undefined {
   return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" ? id : undefined;
 }
 export function agentCardStatus(id: string): string {
-  return id === "research" ? "RISET" : id === "slides" ? "OUTLINE" : availableAgent(id) ? "DRAF" : "COMING SOON";
+  return id === "research" ? "RISET" : id === "slides" ? "PPTX" : availableAgent(id) ? "DRAF" : "COMING SOON";
 }
 export const chatSchema = z.object({
   model: z.string().min(1).max(100).default(FREE_CHAT_MODEL),

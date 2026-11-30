@@ -20,11 +20,13 @@ import {
   FileText,
   X,
   Bot,
+  Presentation,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
 import { downloadWordDocument } from "@/lib/word-export";
+import { extractSlides, downloadPowerPoint } from "@/lib/powerpoint-export";
 import { AGENT_STAGES, type AgentStage } from "@/lib/research-agent";
 import { AGENT_MODES, AGENTS, resolveAgent, taskMessage, type AgentMode, type Specialist } from "@/lib/agent-orchestrator";
 import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES, documentMime, validChatDocument, documentMessage, type ChatDocument } from "@/lib/chat-documents";
@@ -366,6 +368,10 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                       try { downloadWordDocument(m.parts.filter(p => p.type === "text").map(p => p.text).join("")); }
                       catch { toast.error("Dokumen belum dapat dibuat."); }
                     }}><FileText className="size-3" /></MessageAction>
+                    {extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")).length > 0 && <MessageAction tooltip="Unduh presentasi PowerPoint (.pptx)" onClick={() => {
+                      try { downloadPowerPoint(extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join(""))); }
+                      catch { toast.error("Presentasi belum dapat dibuat."); }
+                    }}><Presentation className="size-3" /></MessageAction>}
                     </div>
                   )}
                 </Message>
@@ -458,7 +464,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                 {AGENT_MODES.map(mode => (
                   <DropdownMenuItem key={mode} className="gap-2 text-[11px]" onSelect={() => setAgentMode(mode)}>
                     <span className="size-3 shrink-0">{agentMode === mode && <Check className="size-3 text-primary" />}</span>
-                    <span className="flex-1">{mode === "auto" ? "Auto Agent" : mode === "chat" ? "AI Chat" : mode === "slides" ? "Slides Agent · Outline" : AGENTS[mode].label}</span>
+                    <span className="flex-1">{mode === "auto" ? "Auto Agent" : mode === "chat" ? "AI Chat" : mode === "slides" ? "Slides Agent · PPTX" : AGENTS[mode].label}</span>
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
