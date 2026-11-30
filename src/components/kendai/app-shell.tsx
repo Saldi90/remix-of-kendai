@@ -33,7 +33,8 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { useAccount } from "./account-context";
 import { AccountDialog } from "./account-dialog";
-import { listConversations } from "@/lib/account.functions";
+import { listConversations, saveProfile } from "@/lib/account.functions";
+import { profileSchema } from '@/lib/kendai';
 import { DEFAULT_SIDEBAR_OPEN } from "@/lib/kendai";
 import { supabase } from "@/integrations/supabase/client";
 import logo from "@/assets/kendai-anoa.png.asset.json";
@@ -64,10 +65,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<"notifications" | "billing" | null>(null);
   const [light, setLight] = useState(false);
   const [search, setSearch] = useState("");
-  const { user, account } = useAccount();
+  const { user, account, avatar, refresh } = useAccount();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const loadHistory = useServerFn(listConversations);
+  const save = useServerFn(saveProfile);
   const { data: history } = useQuery({
     queryKey: ["conversations", user?.id],
     queryFn: () => loadHistory(),
@@ -96,6 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     const next = document.documentElement.dataset["theme"] !== "light";
     setLight(next);
     document.documentElement.dataset["theme"] = next ? "light" : "dark";
+    if(account) void save({data:profileSchema.parse({...account.profile,theme:next?'light':'dark'})}).then(refresh);
   }
   return (
     <TooltipProvider delayDuration={250}>

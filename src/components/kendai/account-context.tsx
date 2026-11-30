@@ -9,12 +9,27 @@ const AccountContext = createContext<{
   ready: boolean;
   account: Awaited<ReturnType<typeof getAccount>> | undefined;
   refresh: () => void;
-}>({ user: null, ready: false, account: undefined, refresh: () => {} });
+  avatar: string;
+}>({ user: null, ready: false, account: undefined, refresh: () => {}, avatar: '' });
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
+  const [avatar, setAvatar] = useState('');
   const queryClient = useQueryClient();
   const load = useServerFn(getAccount);
+  const { data: account } = useQuery({
+    queryKey: ["account", user?.id],
+    queryFn: () => load(),
+    enabled: !!user,
+    retry: 1,
+  });
+  useEffect(() => {
+    const path = account?.profile.avatar_url;
+    if (!path) { setAvatar(''); return; }
+    let active = true;
+    void supabase.storage.from('kendai-avatars').createSignedUrl(path,3600).then(({data}) => { if(active) setAvatar(data?.signedUrl??''); });
+    return () => { active=false; };
+  },[account?.profile.avatar_url]);
   useEffect(() => {
     const {
       data: { subscription },
@@ -31,12 +46,6 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     });
     return () => subscription.unsubscribe();
   }, [queryClient]);
-  const { data: account } = useQuery({
-    queryKey: ["account", user?.id],
-    queryFn: () => load(),
-    enabled: !!user,
-    retry: 1,
-  });
   useEffect(() => {
     const theme = account?.profile.theme ?? "dark";
     const resolved =
@@ -58,6 +67,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         user,
         ready,
         account,
+        avatar,
         refresh: () => {
           void queryClient.invalidateQueries({ queryKey: ["account"] });
         },

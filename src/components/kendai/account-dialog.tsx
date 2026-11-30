@@ -10,6 +10,7 @@ import { useAccount } from "./account-context";
 import { saveProfile } from "@/lib/account.functions";
 import { profileSchema } from "@/lib/kendai";
 import logo from "@/assets/kendai-anoa.png.asset.json";
+import { AvatarEditor } from './avatar-editor';
 export function AccountDialog({
   open,
   onOpenChange,
@@ -133,6 +134,7 @@ export function AccountDialog({
               void update(e.currentTarget);
             }}
           >
+            {profileView && <AvatarEditor/>}
             {profileView ? (
               <div className="form-grid">
                 {[
@@ -208,7 +210,7 @@ export function AccountDialog({
           </form>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid gap-2">
               <Button
                 variant="outline"
                 className="google-button"
@@ -233,11 +235,11 @@ export function AccountDialog({
                     d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
                   />
                 </svg>
-                Google
+                Lanjutkan dengan Google
               </Button>
               <Button variant="outline" disabled={busy} onClick={() => void social("lovable")}>
                 <LovableMark />
-                Lovable
+                Lanjutkan dengan Lovable
               </Button>
             </div>
             <div className="flex items-center gap-3 text-[10px] text-muted-foreground">

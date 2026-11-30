@@ -315,7 +315,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
           </section>
         </>
       )}
-      <PromptInput className="composer" onSubmit={({ text }) => submit(text)}>
+      <PromptInput className="kendai-composer" onSubmit={({ text }) => submit(text)}>
         <PromptInputTextarea
           ref={textarea}
           aria-label="Pesan untuk KendAI"
