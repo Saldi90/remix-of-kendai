@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,6 +23,9 @@ export function AccountDialog({
   const { user, account, accountError, refresh } = useAccount();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [busy, setBusy] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const passwordId = useId();
+  useEffect(() => { setPasswordVisible(false); }, [open, mode]);
   const [notice, setNotice] = useState("");
   const save = useServerFn(saveProfile);
   async function submit(form: HTMLFormElement) {
@@ -104,20 +108,13 @@ export function AccountDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto max-w-lg">
-        <div className="flex items-center gap-3">
-          <img src={logo.url} alt="Maskot KendAI" className="size-12 object-contain" />
+        <div className={user ? "flex items-center gap-3" : "flex justify-center text-center pt-2"}>
+          {user && <img src={logo.url} alt="Maskot KendAI" className="size-12 object-contain" />}
           <div>
             <DialogTitle>
-              {profileView
-                ? "Profil akademik"
-                : settingsView
-                  ? "Preferensi ruang kerja"
-                  : mode === "register"
-                    ? "Bergabung dengan KendAI"
-                    : mode === "forgot"
-                      ? "Pulihkan kata sandi"
-                      : "Selamat datang kembali"}
+              {!user ? <span className="brand-name">Kend<span>AI</span></span> : profileView ? "Profil akademik" : settingsView ? "Preferensi ruang kerja" : "Akun KendAI"}
             </DialogTitle>
+            {!user && <p className="mt-2 text-sm font-medium text-foreground">{mode === "register" ? "Buat akun" : mode === "forgot" ? "Pulihkan kata sandi" : "Masuk ke akun Anda"}</p>}
             <DialogDescription className="mt-2">
               {user
                 ? "Ruang kerja pribadi Anda."
@@ -271,16 +268,33 @@ export function AccountDialog({
                 />
               </label>
               {mode !== "forgot" && (
-                <label className="field">
-                  Kata sandi
-                  <input
-                    required
-                    name="password"
-                    type="password"
-                    minLength={8}
-                    autoComplete={mode === "register" ? "new-password" : "current-password"}
-                  />
-                </label>
+                <div className="field">
+                  <label htmlFor={passwordId}>Kata sandi</label>
+                  <div className="relative">
+                    <input
+                      id={passwordId}
+                      required
+                      name="password"
+                      type={passwordVisible ? "text" : "password"}
+                      minLength={8}
+                      style={{ paddingRight: "44px" }}
+                      autoComplete={mode === "register" ? "new-password" : "current-password"}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground"
+                      aria-label={passwordVisible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      aria-pressed={passwordVisible}
+                      aria-controls={passwordId}
+                      title={passwordVisible ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      onClick={() => setPasswordVisible(value => !value)}
+                    >
+                      {passwordVisible ? <EyeOff aria-hidden="true" className="size-4" /> : <Eye aria-hidden="true" className="size-4" />}
+                    </Button>
+                  </div>
+                </div>
               )}
               {notice && (
                 <p role="status" className="text-xs leading-6 text-primary">
