@@ -2,38 +2,77 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getAccount } from "@/lib/account.functions";
+import { getAccount, saveThemePreference } from "@/lib/account.functions";
 import { useServerFn } from "@tanstack/react-start";
+import {
+  normalizeTheme, readGuestTheme, resolveTheme, writeGuestTheme,
+  type Theme, type ResolvedTheme,
+} from "@/lib/appearance";
+
+type Account = Awaited<ReturnType<typeof getAccount>>;
+type SignedAvatar = { userId: string; path: string; url: string };
 const AccountContext = createContext<{
   user: User | null;
   ready: boolean;
-  account: Awaited<ReturnType<typeof getAccount>> | undefined;
+  account: Account | undefined;
+  accountError: boolean;
   refresh: () => void;
   avatar: string;
-}>({ user: null, ready: false, account: undefined, refresh: () => {}, avatar: '' });
+  resolvedTheme: ResolvedTheme;
+  setThemePreference: (theme: Theme) => Promise<void>;
+}>({
+  user: null, ready: false, account: undefined, accountError: false,
+  refresh: () => {}, avatar: "", resolvedTheme: "dark",
+  setThemePreference: async () => { throw new Error("Account provider unavailable"); },
+});
+
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(false);
-  const [avatar, setAvatar] = useState('');
+  const [signedAvatar, setSignedAvatar] = useState<SignedAvatar | null>(null);
+  const [guestTheme, setGuestTheme] = useState<Theme>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>("dark");
   const queryClient = useQueryClient();
   const load = useServerFn(getAccount);
-  const { data: account } = useQuery({
+  const saveTheme = useServerFn(saveThemePreference);
+  const { data: account, isError: accountError } = useQuery({
     queryKey: ["account", user?.id],
-    queryFn: () => load(),
+    queryFn: async () => {
+      const result = await load();
+      if (!user || result.profile.id !== user.id) throw new Error("Sesi profil berubah.");
+      return result;
+    },
     enabled: !!user,
     retry: 1,
   });
+  const avatarPath = account?.profile.avatar_url;
+  const userId = user?.id;
+  const avatar = userId && avatarPath && signedAvatar?.userId === userId &&
+    signedAvatar.path === avatarPath ? signedAvatar.url : "";
+
   useEffect(() => {
-    const path = account?.profile.avatar_url;
-    if (!path) { setAvatar(''); return; }
+    setSignedAvatar(null);
+    if (!userId || !avatarPath) return;
     let active = true;
-    void supabase.storage.from('kendai-avatars').createSignedUrl(path,3600).then(({data}) => { if(active) setAvatar(data?.signedUrl??''); });
-    return () => { active=false; };
-  },[account?.profile.avatar_url]);
+    const loadAvatar = async () => {
+      try {
+        const { data } = await supabase.storage.from("kendai-avatars").createSignedUrl(avatarPath, 3600);
+        if (active) setSignedAvatar(data?.signedUrl ? { userId, path: avatarPath, url: data.signedUrl } : null);
+      } catch {
+        if (active) setSignedAvatar(null);
+      }
+    };
+    void loadAvatar();
+    const timer = window.setInterval(() => void loadAvatar(), 50 * 60 * 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [userId, avatarPath]);
+
   useEffect(() => {
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, session) => {
+    let active = true;
+    let authEventReceived = false;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return;
+      authEventReceived = true;
       setUser(session?.user ?? null);
       setReady(true);
       if (event === "SIGNED_OUT") queryClient.clear();
@@ -41,38 +80,59 @@ export function AccountProvider({ children }: { children: ReactNode }) {
         void queryClient.invalidateQueries({ queryKey: ["account"] });
     });
     void supabase.auth.getUser().then(({ data }) => {
-      setUser(data.user);
-      setReady(true);
+      if (active && !authEventReceived) { setUser(data.user); setReady(true); }
+    }).catch(() => {
+      if (active && !authEventReceived) { setUser(null); setReady(true); }
     });
-    return () => subscription.unsubscribe();
+    return () => { active = false; subscription.unsubscribe(); };
   }, [queryClient]);
+
   useEffect(() => {
-    const theme = account?.profile.theme ?? "dark";
-    const resolved =
-      theme === "system"
-        ? window.matchMedia("(prefers-color-scheme: dark)").matches
-          ? "dark"
-          : "light"
-        : theme;
-    document.documentElement.dataset["theme"] = resolved;
+    try { setGuestTheme(readGuestTheme(window.localStorage)); } catch { /* Storage getter can be blocked. */ }
+  }, []);
+
+  const preference = user ? normalizeTheme(account?.profile.theme) : guestTheme;
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    function apply() {
+      const theme = resolveTheme(preference, media.matches);
+      setResolvedTheme(theme);
+      document.documentElement.dataset["theme"] = theme;
+      document.documentElement.classList.toggle("dark", theme === "dark");
+      document.documentElement.style.colorScheme = theme;
+    }
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [preference]);
+
+  useEffect(() => {
     document.documentElement.dataset["animation"] = account?.profile.animation ?? "Optimal";
-    document.documentElement.style.setProperty(
-      "--workspace-font",
-      `${account?.profile.font_size ?? 14}px`,
-    );
+    document.documentElement.style.setProperty("--workspace-font", `${account?.profile.font_size ?? 14}px`);
   }, [account]);
+
+  async function setThemePreference(theme: Theme) {
+    if (!ready) throw new Error("Sesi belum siap.");
+    if (!user) {
+      setGuestTheme(theme);
+      try { writeGuestTheme(window.localStorage, theme); } catch { /* Storage getter can be blocked. */ }
+      return;
+    }
+    if (!account) throw new Error("Profil belum dimuat.");
+    const key = ["account", user.id];
+    const saved = await saveTheme({ data: { theme } });
+    await queryClient.cancelQueries({ queryKey: key, exact: true });
+    queryClient.setQueryData<Account>(key, (previous) => previous ? {
+      ...previous, profile: { ...previous.profile, theme: saved.theme },
+    } : undefined);
+    void queryClient.invalidateQueries({ queryKey: key, exact: true });
+  }
+
   return (
-    <AccountContext.Provider
-      value={{
-        user,
-        ready,
-        account,
-        avatar,
-        refresh: () => {
-          void queryClient.invalidateQueries({ queryKey: ["account"] });
-        },
-      }}
-    >
+    <AccountContext.Provider value={{
+      user, ready, account, accountError, avatar, resolvedTheme, setThemePreference,
+      refresh: () => { void queryClient.invalidateQueries({ queryKey: ["account", user?.id] }); },
+    }}>
       {children}
     </AccountContext.Provider>
   );

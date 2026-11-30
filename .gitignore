@@ -1,3 +1,8 @@
+# Local environment files (existing tracked public .env is not removed)
+.env
+.env.*
+!.env.example
+
 # Logs
 logs
 *.log

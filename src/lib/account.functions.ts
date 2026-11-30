@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { profileSchema } from "./kendai";
+import { z } from "zod";
 export const getAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -27,6 +28,20 @@ export const saveProfile = createServerFn({ method: "POST" })
       .select("*")
       .single();
     if (result.error) throw new Error("Profil belum berhasil disimpan.");
+    return result.data;
+  });
+// Update only the requested preference, not a stale copy of the entire profile.
+export const saveThemePreference = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ theme: z.enum(["dark", "light", "system"]) }))
+  .handler(async ({ context, data }) => {
+    const result = await context.supabase
+      .from("profiles")
+      .update({ theme: data.theme })
+      .eq("id", context.userId)
+      .select("theme")
+      .single();
+    if (result.error) throw new Error("Preferensi tampilan belum berhasil disimpan.");
     return result.data;
   });
 export const listConversations = createServerFn({ method: "GET" })

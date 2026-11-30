@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -33,8 +33,9 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { useAccount } from "./account-context";
 import { AccountDialog } from "./account-dialog";
-import { listConversations, saveProfile } from "@/lib/account.functions";
-import { profileSchema } from '@/lib/kendai';
+import { listConversations } from "@/lib/account.functions";
+import { nextTheme } from "@/lib/appearance";
+import { toast } from "sonner";
 import { DEFAULT_SIDEBAR_OPEN } from "@/lib/kendai";
 import { supabase } from "@/integrations/supabase/client";
 export function IconButton({
@@ -62,13 +63,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [dialog, setDialog] = useState<"login" | "profile" | "settings">("login");
   const [info, setInfo] = useState<"notifications" | "billing" | null>(null);
-  const [light, setLight] = useState(false);
+  const themePending = useRef(false);
   const [search, setSearch] = useState("");
-  const { user, account, avatar, refresh } = useAccount();
+  const { user, account, avatar, resolvedTheme, setThemePreference } = useAccount();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const loadHistory = useServerFn(listConversations);
-  const save = useServerFn(saveProfile);
   const { data: history } = useQuery({
     queryKey: ["conversations", user?.id],
     queryFn: () => loadHistory(),
@@ -87,17 +87,27 @@ export function AppShell({ children }: { children: ReactNode }) {
     setSidebar(false);
   }
   async function logout() {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await supabase.auth.signOut();
-    setSidebar(false);
-    await navigate({ to: "/", replace: true });
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      setSidebar(false);
+      await navigate({ to: "/", replace: true });
+    } catch {
+      toast.error("Belum berhasil keluar. Silakan coba kembali.");
+    }
   }
-  function toggleTheme() {
-    const next = document.documentElement.dataset["theme"] !== "light";
-    setLight(next);
-    document.documentElement.dataset["theme"] = next ? "light" : "dark";
-    if(account) void save({data:profileSchema.parse({...account.profile,theme:next?'light':'dark'})}).then(refresh);
+  async function toggleTheme() {
+    if (themePending.current) return;
+    themePending.current = true;
+    try {
+      await setThemePreference(nextTheme(resolvedTheme));
+    } catch {
+      toast.error("Preferensi tampilan belum berhasil disimpan.");
+    } finally {
+      themePending.current = false;
+    }
   }
   return (
     <TooltipProvider delayDuration={250}>
@@ -159,14 +169,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Bell className="size-4" />
               </IconButton>
             </div>
-            <IconButton label="Ganti tampilan" onClick={toggleTheme}>
-              {light ? <Moon className="size-4" /> : <Sun className="size-4" />}
+            <IconButton label="Ganti tampilan" onClick={() => void toggleTheme()}>
+              {resolvedTheme === "light" ? <Moon className="size-4" /> : <Sun className="size-4" />}
             </IconButton>
             {user ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button size="icon" variant="secondary" aria-label="Menu akun">
-                    <UserRound className="size-4" />
+                  <Button size="icon" variant="secondary" aria-label="Menu akun" className="overflow-hidden">
+                    {avatar ? <img src={avatar} alt="" className="size-full object-cover rounded-md" /> : <UserRound className="size-4" />}
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">

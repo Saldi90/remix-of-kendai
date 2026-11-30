@@ -20,7 +20,7 @@ export function AccountDialog({
   onOpenChange: (open: boolean) => void;
   initial?: "login" | "profile" | "settings";
 }) {
-  const { user, account, refresh } = useAccount();
+  const { user, account, accountError, refresh } = useAccount();
   const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -126,7 +126,12 @@ export function AccountDialog({
             </DialogDescription>
           </div>
         </div>
-        {user && account ? (
+        {user && !account ? (
+          <div className="space-y-3" role="status">
+            <p className="text-sm text-muted-foreground">{accountError ? "Profil belum berhasil dimuat." : "Memuat profil Anda…"}</p>
+            {accountError && <Button type="button" variant="outline" onClick={refresh}>Coba lagi</Button>}
+          </div>
+        ) : user && account ? (
           <form
             className="account-form"
             onSubmit={(e) => {
