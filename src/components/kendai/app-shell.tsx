@@ -34,6 +34,8 @@ import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from "@/comp
 import { useAccount } from "./account-context";
 import { AccountDialog } from "./account-dialog";
 import { listConversations } from "@/lib/account.functions";
+import { getFreeUsage } from "@/lib/chat.functions";
+import { FREE_DAILY_CREDITS } from "@/lib/free-usage";
 import { nextTheme } from "@/lib/appearance";
 import { toast } from "sonner";
 import { DEFAULT_SIDEBAR_OPEN } from "@/lib/kendai";
@@ -69,6 +71,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const loadHistory = useServerFn(listConversations);
+  const loadUsage = useServerFn(getFreeUsage);
+  const { data: freeUsage, isError: usageError } = useQuery({ queryKey: ["free-usage", user?.id], queryFn: () => loadUsage(), enabled: !!user && (sidebar || info === "billing"), refetchInterval: 30_000, retry: 1 });
+  const dailyBalance = user && !usageError ? freeUsage?.creditsRemaining : undefined;
   const { data: history } = useQuery({
     queryKey: ["conversations", user?.id],
     queryFn: () => loadHistory(),
@@ -191,13 +196,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="brand-name">
                     Kend<span>AI</span>
                   </span>
-                  <button type="button" className="sidebar-credit-chip" title="Sisa kredit percobaan" aria-label={`Sisa kredit percobaan: ${account?.wallet?.trial_credits ?? "belum tersedia"}`} onClick={() => {
+                  <button type="button" className="sidebar-credit-chip" title="Sisa kredit Free hari ini" aria-label={`Sisa kredit Free hari ini: ${dailyBalance ?? "belum tersedia"}`} onClick={() => {
                     setSidebar(false);
                     if (user) setInfo("billing");
                     else open("login");
                   }}>
                     <Zap className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{account?.wallet?.trial_credits ?? "—"}</span>
+                    <span>{dailyBalance ?? "—"}</span>
                     <span className="sidebar-credit-unit">Credit</span>
                   </button>
                 </div>
@@ -297,13 +302,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <DialogTitle>{info === "billing" ? "Langganan & kredit" : "Notifikasi"}</DialogTitle>
             <DialogDescription>
               {info === "billing"
-                ? "Pembayaran dan top up belum diaktifkan. Kredit percobaan Anda tidak berkurang untuk AI Chat tahap awal."
+                ? "Paket Free memberikan 50 kredit setiap hari. Satu permintaan AI yang tercatat menggunakan satu kredit, termasuk permintaan gagal atau dibatalkan. Reset pukul 00.00 WITA; sisa kredit tidak diakumulasi. Pembayaran dan top up belum aktif."
                 : "Belum ada notifikasi baru."}
             </DialogDescription>
             {info === "billing" && (
               <div className="flex items-center gap-2 text-sm text-primary">
                 <Zap className="size-4" />
-                {account?.wallet?.trial_credits ?? "—"} kredit percobaan
+                {dailyBalance ?? "—"} / {FREE_DAILY_CREDITS} kredit Free tersisa
               </div>
             )}
           </DialogContent>

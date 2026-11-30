@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const usage = await readFreeUsage(identity.user.id);
           if (!usage.allowed)
-            return Response.json({ error: "Kuota tiga sesi Free hari ini habis. Coba lagi setelah pukul 00.00 WITA.", usage }, { status: 429 });
+            return Response.json({ error: "50 kredit Free hari ini habis. Kredit diperbarui pukul 00.00 WITA.", usage }, { status: 429 });
         } catch {
           return Response.json({ error: "Kuota Free belum dapat diverifikasi. Silakan coba lagi." }, { status: 503 });
         }
@@ -92,16 +92,14 @@ export const Route = createFileRoute("/api/chat")({
             { status: 429 },
           );
         const requestId = claim.data;
-        let expiresAt: number;
         try {
           const now = Date.now();
           const before = await readFreeUsage(identity.user.id, now, requestId);
           const after = await readFreeUsage(identity.user.id, now);
-          if (!before.allowed || after.endsAt === null) {
+          if (!before.allowed || after.requestCount > after.creditsTotal || after.requestCount !== before.requestCount + 1) {
             await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
-            return Response.json({ error: "Kuota sesi Free telah habis. Silakan coba lagi.", usage: after }, { status: 429 });
+            return Response.json({ error: "Kuota kredit Free habis atau ada permintaan bersamaan. Coba kembali setelah reset 00.00 WITA.", usage: after }, { status: 429 });
           }
-          expiresAt = after.endsAt;
         } catch {
           await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
           return Response.json({ error: "Kuota Free belum dapat diverifikasi." }, { status: 503 });
@@ -140,9 +138,8 @@ export const Route = createFileRoute("/api/chat")({
             .eq("id", identity.user.id)
             .single();
           const controller = new AbortController();
-          const remaining = expiresAt - Date.now();
-          if (remaining <= 0) throw new Error("Free session expired");
-          deadline = setTimeout(() => controller.abort(), remaining);
+          // Technical provider timeout only; there is no user session countdown.
+          deadline = setTimeout(() => controller.abort(), 180_000);
           if (request.signal.aborted) controller.abort();
           request.signal.addEventListener("abort", () => controller.abort(), { once: true });
           const encoder = new TextEncoder();
@@ -237,9 +234,9 @@ export const Route = createFileRoute("/api/chat")({
                   _id: requestId,
                   _status: controller.signal.aborted ? "cancelled" : "failed",
                 });
-                if (Date.now() >= expiresAt && !closed) {
-                  emit({ type: "error", message: "Waktu sesi Free berakhir. Anda dapat memulai sesi berikutnya jika masih tersedia." });
-                } else if (!controller.signal.aborted)
+                if (controller.signal.aborted && !closed) {
+                  emit({ type: "error", message: "Permintaan dihentikan atau melebihi batas teknis pemrosesan." });
+                } else if (!closed)
                   emit({
                     type: "error",
                     message: specialist ? "Agent belum dapat menyelesaikan tugas, pemeriksaan, atau penyimpanan hasil. Tidak ada hasil final yang ditampilkan." : "Respons belum berhasil diselesaikan atau disimpan. Teks sementara tetap tersedia; silakan coba lagi.",
@@ -271,7 +268,7 @@ export const Route = createFileRoute("/api/chat")({
           return Response.json(
             {
               error:
-                "AI belum dapat memproses permintaan. Coba kembali nanti; tidak ada kredit KendAI yang dipotong.",
+                "AI belum dapat memproses permintaan. Permintaan yang sudah tercatat menggunakan satu kredit harian; silakan coba lagi jika saldo tersedia.",
             },
             { status: 503 },
           );
