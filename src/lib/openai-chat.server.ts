@@ -1,9 +1,11 @@
 import { FREE_CHAT_MODEL } from "./chat-models";
+import { documentMime, validChatDocument, type ChatDocument } from "./chat-documents";
 
 type ChatInput = {
   instructions: string;
   max_output_tokens: number;
   input: { role: "user" | "assistant"; content: string }[];
+  document?: ChatDocument;
 };
 type StreamEvent =
   | { type: "response.output_text.delta" | "response.refusal.delta"; delta: string }
@@ -15,10 +17,20 @@ export async function* streamFreeChat(
   options: { signal: AbortSignal },
 ): AsyncGenerator<StreamEvent> {
   // The server chooses the actual model. Never substitute a premium model or expose the API key.
+  const { document, ...payload } = input;
+  const last = payload.input.at(-1);
+  if (document && (!validChatDocument(document) || last?.role !== "user")) throw new Error("Invalid document input");
+  const modelInput = document && last ? [
+    ...payload.input.slice(0, -1),
+    { role: "user" as const, content: [
+      { type: "input_file", filename: document.filename, file_data: `data:${documentMime(document.filename)};base64,${document.base64}` },
+      { type: "input_text", text: last.content },
+    ] },
+  ] : payload.input;
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ ...input, model: FREE_CHAT_MODEL, stream: true, store: false }),
+    body: JSON.stringify({ ...payload, input: modelInput, model: FREE_CHAT_MODEL, stream: true, store: false }),
     signal: options.signal,
   });
   if (!response.ok || !response.body) {

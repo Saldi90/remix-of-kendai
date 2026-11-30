@@ -1024,3 +1024,17 @@
   font-variant-numeric: tabular-nums;
 }
 .free-session-meter + .kendai-composer { margin-top: 0; }
+
+.kendai-attachment-header { gap: 6px; padding: 10px 12px 4px; }
+.kendai-attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--secondary);
+  font-size: 12px;
+}

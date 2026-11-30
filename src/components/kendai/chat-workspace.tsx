@@ -17,13 +17,19 @@ import {
   UserRound,
   LockKeyhole,
   Check,
+  FileText,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
+import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES, documentMime, validChatDocument, documentMessage, type ChatDocument } from "@/lib/chat-documents";
+import { stagePrompt, takePrompt, clearStagedPrompt } from "@/lib/pending-chat";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   PromptInput,
   PromptInputTextarea,
+  PromptInputHeader,
   PromptInputFooter,
   PromptInputSubmit,
 } from "@/components/ai-elements/prompt-input";
@@ -50,6 +56,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import logo from "@/assets/kendai-anoa.png.asset.json";
 export function ChatWorkspace({ id }: { id?: string }) {
+  const { user } = useAccount();
+  return <ChatWorkspaceView key={`${user?.id ?? "guest"}:${id ?? "new"}`} id={id} />;
+}
+function ChatWorkspaceView({ id }: { id?: string }) {
   const { user, account } = useAccount();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -64,6 +74,37 @@ export function ChatWorkspace({ id }: { id?: string }) {
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [status, setStatus] = useState<ChatStatus>("ready");
   const [error, setError] = useState("");
+  const [document, setDocument] = useState<ChatDocument>();
+  const [documentBusy, setDocumentBusy] = useState(false);
+  const [attachmentNotice, setAttachmentNotice] = useState(false);
+  const documentInput = useRef<HTMLInputElement>(null);
+  const fileGeneration = useRef(0);
+  const working = status === "submitted" || status === "streaming";
+  useEffect(() => () => { fileGeneration.current++; }, []);
+  async function chooseDocument(file?: File) {
+    if (!file || working || documentBusy) return;
+    if (!user) { setAuth(true); return; }
+    if (!documentMime(file.name) || !file.size || file.size > MAX_DOCUMENT_BYTES) {
+      toast.error("Pilih PDF, DOCX, TXT, MD, atau CSV berukuran maksimal 2 MB.");
+      return;
+    }
+    const generation = ++fileGeneration.current;
+    setDocumentBusy(true);
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      let raw = "";
+      for (let offset = 0; offset < bytes.length; offset += 8192) {
+        raw += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+      }
+      const candidate = { filename: file.name, base64: btoa(raw) };
+      if (!validChatDocument(candidate)) throw new Error("Format tidak valid");
+      if (generation === fileGeneration.current) setDocument(candidate);
+    } catch {
+      if (generation === fileGeneration.current) toast.error("Lampiran tidak dapat dibaca atau format tidak valid.");
+    } finally {
+      if (generation === fileGeneration.current) setDocumentBusy(false);
+    }
+  }
   const textarea = useRef<HTMLTextAreaElement>(null);
   const abort = useRef<AbortController | null>(null);
   const started = useRef(false);
@@ -87,7 +128,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
     textarea.current?.focus();
     return () => abort.current?.abort();
   }, []);
-  async function send(text: string, conversationId?: string) {
+  async function send(text: string, conversationId?: string, attached?: ChatDocument) {
     if (!text.trim() || status === "streaming" || status === "submitted") return;
     if (!user) {
       setAuth(true);
@@ -98,7 +139,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
     const userMessage: UIMessage = {
       id: crypto.randomUUID(),
       role: "user",
-      parts: [{ type: "text", text }],
+      parts: [{ type: "text", text: documentMessage(text, attached) }],
     };
     const assistantId = crypto.randomUUID();
     setMessages((previous) => [...previous, userMessage]);
@@ -117,11 +158,12 @@ export function ChatWorkspace({ id }: { id?: string }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, ...(conversationId ? { conversationId } : {}) }),
+        body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, ...(conversationId ? { conversationId } : {}), ...(attached ? { document: attached } : {}) }),
         signal: control.signal,
       });
       void queryClient.invalidateQueries({ queryKey: ["free-usage", user.id] });
       if (!response.ok) {
+        setMessages(previous => previous.filter(m => m.id !== userMessage.id));
         const body = await response.json();
         throw new Error(typeof body.error === "string" ? body.error : "AI belum tersedia.");
       }
@@ -174,11 +216,13 @@ export function ChatWorkspace({ id }: { id?: string }) {
         }
       }
       if (!finished) throw new Error("Respons terputus. Hasil ini belum lengkap.");
+      setDocument(undefined);
       void queryClient.invalidateQueries({ queryKey: ["conversations"] });
     } catch (e) {
       if (!control.signal.aborted) {
         setError(e instanceof Error ? e.message : "Permintaan belum berhasil.");
         setPrompt(text);
+        if (attached) setDocument(attached);
       }
     } finally {
       void queryClient.invalidateQueries({ queryKey: ["free-usage", user.id] });
@@ -189,35 +233,39 @@ export function ChatWorkspace({ id }: { id?: string }) {
   }
   useEffect(() => {
     if (!id || !user || started.current || !conversation) return;
-    const pending = sessionStorage.getItem(`kendai-prompt:${id}`);
+    const pending = takePrompt(user.id, id);
     if (pending) {
       started.current = true;
-      sessionStorage.removeItem(`kendai-prompt:${id}`);
-      void send(pending, id);
+      setDocument(pending.document);
+      void send(pending.text, id, pending.document);
     }
   }, [id, user, conversation]);
   useEffect(() => {
     if (!user) {
       setMessages([]);
+      setDocument(undefined);
+      clearStagedPrompt();
       abort.current?.abort();
     }
   }, [user]);
   async function submit(text: string) {
+    if (working || documentBusy || !text.trim()) return;
     if (!user) {
       setAuth(true);
       return;
     }
     if (id) {
-      await send(text, id);
+      await send(text, id, document);
       return;
     }
     try {
       setStatus("submitted");
       const created = await create({ data: { prompt: text } });
-      sessionStorage.setItem(`kendai-prompt:${created.id}`, text);
+      stagePrompt(user.id, created.id, text, document);
       await navigate({ to: "/chat/$id", params: { id: created.id } });
     } catch {
       setStatus("ready");
+      clearStagedPrompt();
       toast.error("Percakapan belum berhasil dibuat.");
     }
   }
@@ -327,7 +375,16 @@ export function ChatWorkspace({ id }: { id?: string }) {
         </>
       )}
       {user && <FreeSessionMeter usage={usage} unavailable={usageError} />}
+      <input ref={documentInput} type="file" accept={DOCUMENT_ACCEPT} className="hidden" aria-label="Pilih dokumen akademik" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void chooseDocument(file); }} />
       <PromptInput className="kendai-composer" onSubmit={({ text }) => submit(text)}>
+        {document && <PromptInputHeader className="kendai-attachment-header">
+          <div className="kendai-attachment-chip"><FileText className="size-4 shrink-0 text-primary" /><span className="min-w-0 truncate">{document.filename}</span><Button type="button" size="icon-xs" variant="ghost" aria-label="Hapus lampiran" disabled={working} onClick={() => setDocument(undefined)}><X className="size-3" /></Button></div>
+          <span className="text-[10px] text-muted-foreground">Lampiran hanya untuk pesan ini.</span>
+          {!working && <div className="flex flex-wrap gap-1">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setPrompt("Ringkas dokumen terlampir. Sebutkan temuan utama, batasan, dan bagian yang tidak dapat dibaca.")}>Ringkas</Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setPrompt("Analisis tujuan, metode, hasil, dan keterbatasan dokumen terlampir. Jangan mengarang informasi yang tidak tersedia.")}>Analisis akademik</Button>
+          </div>}
+        </PromptInputHeader>}
         <PromptInputTextarea
           ref={textarea}
           aria-label="Pesan untuk KendAI"
@@ -342,12 +399,9 @@ export function ChatWorkspace({ id }: { id?: string }) {
         />
         <PromptInputFooter className="composer-bottom">
           <div className="composer-tools">
-            <IconButton
-              label="Lampiran dokumen — segera hadir"
-              onClick={() => toast.info("Pemrosesan dokumen akan hadir pada tahap berikutnya.")}
-            >
+            <Button type="button" size="icon-sm" variant="ghost" aria-label="Lampirkan dokumen" title="Lampirkan PDF, DOCX, atau teks" disabled={working || documentBusy} onClick={() => user ? setAttachmentNotice(true) : setAuth(true)}>
               <Paperclip className="size-4 text-muted-foreground" />
-            </IconButton>
+            </Button>
             <IconButton
               label="Input suara — segera hadir"
               onClick={() => toast.info("Input suara belum diaktifkan.")}
@@ -399,7 +453,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
                   ? "Hentikan jawaban"
                   : "Kirim pesan"
               }
-              disabled={!prompt.trim() && status === "ready"}
+              disabled={documentBusy || (!prompt.trim() && status === "ready")}
               onStop={() => abort.current?.abort()}
             >
               {status === "streaming" || status === "submitted" ? undefined : (
@@ -472,6 +526,13 @@ export function ChatWorkspace({ id }: { id?: string }) {
           Integritas akademik, selalu.
         </span>
       </footer>
+      <Dialog open={attachmentNotice} onOpenChange={setAttachmentNotice}>
+        <DialogContent>
+          <DialogTitle>Lampirkan dokumen akademik</DialogTitle>
+          <DialogDescription>PDF, DOCX, TXT, MD, atau CSV · satu file maksimal 2 MB. Saat Anda mengirim pesan, isi file diteruskan ke OpenAI untuk analisis. KendAI menyimpan nama lampiran dan percakapan, bukan file aslinya. Jangan unggah data rahasia tanpa izin.</DialogDescription>
+          <Button type="button" onClick={() => { setAttachmentNotice(false); documentInput.current?.click(); }}>Setuju dan pilih dokumen</Button>
+        </DialogContent>
+      </Dialog>
       <AccountDialog open={auth} onOpenChange={setAuth} />
     </main>
   );
