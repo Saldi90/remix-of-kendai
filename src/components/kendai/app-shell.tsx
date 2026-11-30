@@ -141,28 +141,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             </DropdownMenu>
           </div>
           <div className="flex items-center gap-2">
-            <span className="credit-pill desktop-only">
-              <Zap className="size-3.5 text-primary" />
-              {account?.wallet?.trial_credits ?? "—"}
-              <span className="text-muted-foreground">kredit</span>
-              <Button
-                variant="ghost"
-                className="size-4 p-0"
-                aria-label="Top up kredit"
-                onClick={() => setInfo("billing")}
-              >
-                <Plus className="size-3" />
-              </Button>
-            </span>
             <Button
               size="sm"
-              className="desktop-only text-[11px]"
+              className="upgrade-cta"
               variant="outline"
               onClick={() => setInfo("billing")}
             >
-              <Zap className="size-3 text-primary" />
-              Upgrade
-              <ArrowUpRight className="size-3" />
+              <Zap className="upgrade-cta-icon" aria-hidden="true" />
+              <span>Upgrade</span>
+              <ArrowUpRight className="upgrade-cta-arrow" aria-hidden="true" />
             </Button>
             <div className="desktop-only">
               <IconButton label="Notifikasi" onClick={() => setInfo("notifications")}>
@@ -271,6 +258,30 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </p>
                 )}
               </div>
+              <section className="sidebar-credit" aria-label="Kredit percobaan">
+                <div className="sidebar-credit-heading">
+                  <Zap className="size-4 text-primary shrink-0" aria-hidden="true" />
+                  <span>Sisa kredit</span>
+                </div>
+                <div className="sidebar-credit-balance">
+                  <strong>{account?.wallet?.trial_credits ?? "—"}</strong>
+                  <span>kredit percobaan</span>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => {
+                    setSidebar(false);
+                    if (user) setInfo("billing");
+                    else open("login");
+                  }}
+                >
+                  <Plus className="size-3" aria-hidden="true" />
+                  {user ? "Top up kredit" : "Masuk untuk melihat kredit"}
+                </Button>
+              </section>
               <div className="flex flex-col gap-2 border-t pt-3">
                 <Button
                   variant="ghost"
@@ -305,7 +316,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {info === "billing" && (
               <div className="flex items-center gap-2 text-sm text-primary">
                 <Zap className="size-4" />
-                {account?.wallet?.trial_credits ?? 0} kredit percobaan
+                {account?.wallet?.trial_credits ?? "—"} kredit percobaan
               </div>
             )}
           </DialogContent>
