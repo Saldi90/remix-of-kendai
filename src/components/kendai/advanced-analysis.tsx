@@ -25,9 +25,10 @@ function Scatter({result}:{result:AnalysisResult}){
 export function AdvancedAnalysis({data,decimal,filename}:{data:Dataset;decimal:DecimalMode;filename:string}){
  const [method,setMethod]=useState<AnalysisMethod>("linear"),[x,setX]=useState(0),[y,setY]=useState(1),[a,setA]=useState(""),[b,setB]=useState(""),[result,setResult]=useState<AnalysisResult|null>(null),[error,setError]=useState("");
  const [predictors,setPredictors]=useState<number[]>([]);
+ const [copied,setCopied]=useState(false);
  const groups=useMemo(()=>Array.from(new Set(data.rows.map(r=>(r[x]??"").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)),[data,x]);
  const tooMany=groups.length>100;
- function clear(){setResult(null);setError("");}
+ function clear(){setResult(null);setError("");setCopied(false);}
  function run(){clear();try{setResult(method==="linear"?linearAnalysis(data,x,y,decimal):method==="paired"?pairedAnalysis(data,x,y,decimal):method==="anova"?anovaAnalysis(data,x,y,decimal):method==="multiple"?multipleAnalysis(data,predictors,y,decimal):welchAnalysis(data,x,y,a,b,decimal));}catch(e){setError(e instanceof Error?e.message:"Analisis belum berhasil.");}}
  if(data.headers.length<2)return <section className="border rounded-xl p-4"><h3 className="font-medium text-sm">Analisis lanjutan</h3><p className="text-xs text-muted-foreground">Impor dataset dengan minimal dua kolom.</p></section>;
  const options=data.headers.map((h,i)=><option key={i} value={i}>{h}</option>);
@@ -49,7 +50,8 @@ export function AdvancedAnalysis({data,decimal,filename}:{data:Dataset;decimal:D
  <div className="overflow-auto"><table className="w-full text-xs"><thead><tr><th className="border p-2 text-left">Statistik</th><th className="border p-2 text-left">Nilai</th></tr></thead><tbody>{result.rows.map(([label,value],i)=><tr key={i}><th scope="row" className="border p-2 text-left font-normal">{label}</th><td className="border p-2 break-words tabular-nums">{fmt(value)}</td></tr>)}</tbody></table></div>
  <p className="text-xs text-muted-foreground">{result.p===null?"Inferensi tidak tersedia untuk konfigurasi data ini.":result.p<0.05?"p < 0,05: hasil memenuhi ambang konvensional, dengan syarat asumsi terpenuhi.":"p ≥ 0,05: bukti tidak cukup untuk menolak hipotesis nol pada ambang 0,05. Ini tidak membuktikan tidak ada efek."}</p>
  <p className="text-xs text-muted-foreground">{result.note} Tidak ada koreksi pengujian berganda; jangan memilih hasil hanya karena p kecil.</p>
- <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>{try{saveAnalysisFile(buildAnalysisWorkbook(rows,[["Keterangan"],["Data mentah tidak disertakan"]]),"kendai-analisis-lanjutan.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}catch{setError("Ekspor Excel gagal.");}}}><Download className="size-4"/>Excel hasil</Button><Button variant="outline" onClick={()=>saveAnalysisFile(safeCsv(rows),"kendai-analisis-lanjutan.csv","text/csv;charset=utf-8")}>CSV hasil</Button></div>
+ <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={()=>{try{saveAnalysisFile(buildAnalysisWorkbook(rows,[["Keterangan"],["Data mentah tidak disertakan"]]),"kendai-analisis-lanjutan.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}catch{setError("Ekspor Excel gagal.");}}}><Download className="size-4"/>Excel hasil</Button><Button variant="outline" onClick={()=>saveAnalysisFile(safeCsv(rows),"kendai-analisis-lanjutan.csv","text/csv;charset=utf-8")}>CSV hasil</Button><Button variant="outline" onClick={async()=>{try{const prompt="Interpretasikan ringkasan statistik berikut untuk draf akademik. Gunakan hanya angka ini, jelaskan asumsi dan batasan, jangan menyimpulkan kausalitas.\n"+result.rows.map(([label,value])=>String(label)+": "+String(value??"Tidak terdefinisi")).join("\n")+"\nAsumsi: "+result.note;if(prompt.length>12000)throw Error("Ringkasan terlalu panjang.");await navigator.clipboard.writeText(prompt);setError("");setCopied(true);}catch{setError("Ringkasan belum berhasil disalin.");}}}>Salin untuk interpretasi AI</Button></div>
+ {copied&&<p role="status" className="text-xs">Ringkasan disalin. Tinjau informasi sensitif, lalu tempel dan kirim sendiri di Academic Agent atau Journal Agent. Data belum dikirim ke AI.</p>}
  </div>}
  </section>;
 }
