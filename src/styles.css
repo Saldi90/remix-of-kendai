@@ -1280,3 +1280,47 @@
 .credit-notification-dot { position:absolute;right:-3px;top:-3px;width:7px;height:7px;border-radius:50%;background:#d97706;border:1px solid var(--background); }
 .credit-notification-dot[data-state="exhausted"] { background:var(--destructive); }
 .credit-notification-dot[data-state="unavailable"] { background:#64748b; }
+
+/* Management shell is independent of the consumer app-frame and drawer. */
+.management-shell { min-height:100svh;background:var(--background);color:var(--foreground); }
+.management-header { height:64px;position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 26px;border-bottom:1px solid var(--border);background:var(--background); }
+.management-brand { display:flex;align-items:center;gap:12px;min-width:0; }
+.management-brand-subtitle { font-size:11px;font-weight:650;color:var(--muted-foreground);border-left:1px solid var(--border);padding-left:12px; }
+.management-header-actions { display:flex;align-items:center;gap:8px;flex-shrink:0; }
+.management-account { display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted-foreground);max-width:170px; }
+.management-account span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.management-layout { display:grid;grid-template-columns:252px minmax(0,1fr);min-height:calc(100svh - 64px); }
+.management-sidebar { position:sticky;top:64px;height:calc(100svh - 64px);overflow-y:auto;align-self:start;border-right:1px solid var(--border);padding:20px 14px;background:color-mix(in oklch,var(--muted) 36%,var(--background)); }
+.management-sidebar-heading { display:flex;align-items:center;gap:10px;padding:5px 5px 20px; }
+.management-role-icon { width:40px;height:40px;display:grid;place-items:center;flex-shrink:0;border:1px solid color-mix(in oklch,var(--primary) 35%,var(--border));border-radius:10px;background:color-mix(in oklch,var(--primary) 10%,var(--background));color:var(--primary); }
+.management-role-title { font-size:12px;font-weight:700;line-height:1.45; }
+.management-role-label { color:var(--muted-foreground);font-size:10px; }
+.management-nav-content { display:flex;flex-direction:column;gap:10px; }
+.management-nav-label { text-transform:uppercase;letter-spacing:.08em;font-size:10px;font-weight:650;color:var(--muted-foreground);padding:6px 9px; }
+.management-nav { display:flex;flex-direction:column;gap:4px; }
+.management-nav-item { display:flex;align-items:center;gap:10px;text-align:left;min-height:40px;padding:9px 11px;border-radius:8px;border:1px solid transparent;font-size:12px;color:var(--muted-foreground);font-weight:550;width:100%; }
+.management-nav-item:hover { background:var(--muted);color:var(--foreground); }
+.management-nav-item[data-active="true"] { background:color-mix(in oklch,var(--primary) 11%,var(--background));border-color:color-mix(in oklch,var(--primary) 32%,var(--border));color:var(--foreground);font-weight:700; }
+.management-nav-item[data-active="true"] svg { color:var(--primary); }
+.management-role-select { display:grid;gap:5px;font-size:11px;color:var(--muted-foreground);padding:0 5px; }
+.management-role-select select { border:1px solid var(--border);border-radius:7px;padding:7px;background:var(--background);color:var(--foreground);width:100%; }
+.management-sidebar-footer { display:flex;align-items:center;gap:7px;margin-top:12px;padding:14px 8px;border-top:1px solid var(--border);font-size:10px;color:var(--muted-foreground); }
+.management-main { min-width:0;padding:32px clamp(16px,3vw,48px) 48px;max-width:1600px;width:100%;margin:0 auto; }
+.management-page-heading { display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:26px; }
+.management-breadcrumb { font-size:11px;color:var(--muted-foreground);margin-bottom:9px; }
+.management-page-heading h1 { font-size:clamp(22px,3vw,32px);font-weight:750;letter-spacing:-.035em;line-height:1.2; }
+.management-page-heading h1+p { font-size:12px;color:var(--muted-foreground);margin-top:7px; }
+.management-gate { min-height:calc(100svh - 64px);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;padding:24px;text-align:center;background:var(--background); }
+.management-shell .management-mobile-toggle { display:none; }
+@media(max-width:850px){
+ .management-header { padding:0 14px; }
+ .management-brand-subtitle { display:none; }
+ .management-account { display:none; }
+ .management-layout { grid-template-columns:minmax(0,1fr); }
+ .management-sidebar { position:static;top:auto;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:10px 14px; }
+ .management-sidebar-heading { padding:0; }
+ .management-shell .management-mobile-toggle { display:inline-flex;margin-left:auto; }
+ .management-nav-content[data-open="false"] { display:none; }
+ .management-nav-content[data-open="true"] { padding-top:13px; }
+ .management-main { padding:22px 14px 36px; }
+}

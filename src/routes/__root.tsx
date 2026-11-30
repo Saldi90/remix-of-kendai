@@ -4,6 +4,8 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
+  useNavigate,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -12,7 +14,12 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AccountProvider } from "@/components/kendai/account-context";
+import { AccountProvider, useAccount } from "@/components/kendai/account-context";
+import { isDashboardPath,shouldRedirectToManagement } from "@/lib/dashboard-policy";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { AppShell } from "@/components/kendai/app-shell";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -131,11 +138,25 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <AccountProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
+        <WorkspaceRouter/>
         <Toaster />
       </AccountProvider>
     </QueryClientProvider>
   );
+}
+
+function WorkspaceRouter(){
+ const pathname=useRouterState({select:s=>s.location.pathname});
+ const navigate=useNavigate();
+ const {user,ready,account,accountError,refresh}=useAccount();
+ const qc=useQueryClient();
+ const dashboard=isDashboardPath(pathname);
+ const recovery=pathname.replace(/\/+$/,"")==="/reset-password";
+ const redirect=!!user&&!!account&&shouldRedirectToManagement(account.roles,pathname);
+ useEffect(()=>{if(redirect)void navigate({to:"/modules/$module",params:{module:"dashboard"},replace:true});},[redirect,navigate]);
+ // Dashboard routes render their own shell, never the consumer header or drawer.
+ if(dashboard||recovery)return <Outlet/>;
+ if(!ready||redirect||(user&&!account&&!accountError))return <div className="management-gate" role="status"><span className="brand-name">Kend<span>AI</span></span><p>Menyiapkan ruang kerja sesuai hak akses…</p></div>;
+ if(user&&!account&&accountError)return <div className="management-gate"><span className="brand-name">Kend<span>AI</span></span><p role="alert">Profil atau hak akses belum dapat diverifikasi.</p><div className="flex gap-2"><Button onClick={refresh}>Coba lagi</Button><Button variant="outline" onClick={async()=>{try{const {error}=await supabase.auth.signOut();if(error)throw error;await qc.cancelQueries();qc.clear();await navigate({to:"/",replace:true});}catch{toast.error("Belum berhasil keluar.");}}}>Keluar</Button></div></div>;
+ return <AppShell><Outlet/></AppShell>;
 }
