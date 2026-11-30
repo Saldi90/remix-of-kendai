@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { parseDataset,describeColumn,frequencies,histogram,summaryRows,safeCsv,type Dataset,type Delimiter,type Cell } from "@/lib/data-analysis";
 import { buildAnalysisWorkbook,saveAnalysisFile } from "@/lib/analysis-workbook";
 import { downloadPowerPoint } from "@/lib/powerpoint-export";
+import { AdvancedAnalysis } from "./advanced-analysis";
 const fmt=(v:number|null)=>v===null?"—":new Intl.NumberFormat("id-ID",{maximumSignificantDigits:7}).format(v);
 export function DataWorkspace(){
  const [data,setData]=useState<Dataset|null>(null),[file,setFile]=useState(""),[raw,setRaw]=useState(""),[delimiter,setDelimiter]=useState<Delimiter>(","),
@@ -42,7 +43,8 @@ export function DataWorkspace(){
    <p className="text-xs text-muted-foreground">{mode==="numeric"?"Interval sama lebar; batas terakhir inklusif. SD menggunakan n−1. Nilai kosong/tidak valid dikeluarkan.":"Maksimal lima kategori terbesar + gabungan sisanya; semua kategori tersedia dalam Excel."}</p></section>
    <div className="flex flex-wrap gap-2"><Button onClick={()=>{try{saveAnalysisFile(buildAnalysisWorkbook(summary,dist),"kendai-analisis.xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");}catch{setError("Ekspor Excel belum berhasil.");}}}><Download className="size-4"/> Excel</Button><Button variant="outline" onClick={()=>saveAnalysisFile(safeCsv(summary),"kendai-ringkasan.csv","text/csv;charset=utf-8")}>CSV ringkasan</Button><Button variant="outline" disabled={!chart.length} onClick={exportPpt}><Presentation className="size-4"/> PowerPoint</Button></div>
    <details className="border rounded-lg p-3"><summary className="cursor-pointer text-sm">Preview data · {data.rows.length} baris × {data.headers.length} kolom</summary><div className="overflow-auto mt-3"><table className="text-xs w-full"><thead><tr>{data.headers.map((h,i)=><th className="border p-2 text-left" key={i}>{h}</th>)}</tr></thead><tbody>{data.rows.slice(0,20).map((row,i)=><tr key={i}>{row.map((c,j)=><td className="border p-2 max-w-[220px] truncate" key={j}>{c}</td>)}</tr>)}</tbody></table></div></details>
-   <p className="text-xs text-muted-foreground">Statistik deskriptif dihitung deterministik, bukan dihasilkan model AI. Tidak ada uji inferensial atau kesimpulan kausal otomatis. Tinjau satuan, kualitas data, dan metode sebelum publikasi.</p>
+   <AdvancedAnalysis key={`${generation.current}:${delimiter}:${decimal}`} data={data} decimal={decimal} filename={file}/>
+   <p className="text-xs text-muted-foreground">Statistik dihitung deterministik, bukan dihasilkan model AI. Tinjau asumsi, satuan, kualitas data dan metode sebelum publikasi; tidak ada kesimpulan kausal otomatis.</p>
   </>}
  </div>;
 }
