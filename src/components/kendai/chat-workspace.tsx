@@ -24,6 +24,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
+import { downloadWordDocument } from "@/lib/word-export";
 import { AGENT_STAGES, type AgentStage } from "@/lib/research-agent";
 import { AGENT_MODES, AGENTS, resolveAgent, taskMessage, type AgentMode, type Specialist } from "@/lib/agent-orchestrator";
 import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES, documentMime, validChatDocument, documentMessage, type ChatDocument } from "@/lib/chat-documents";
@@ -344,7 +345,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                       ) : null,
                     )}
                   </MessageContent>
-                  {m.role === "assistant" && status === "ready" && (
+                  {m.role === "assistant" && status === "ready" && m.parts.some(p => p.type === "text" && p.text.trim()) && (
+                    <div className="flex items-center gap-1">
                     <MessageAction
                       tooltip="Salin jawaban"
                       onClick={() => {
@@ -360,6 +362,11 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                     >
                       <Copy className="size-3" />
                     </MessageAction>
+                    <MessageAction tooltip="Unduh draf Word (.docx)" onClick={() => {
+                      try { downloadWordDocument(m.parts.filter(p => p.type === "text").map(p => p.text).join("")); }
+                      catch { toast.error("Dokumen belum dapat dibuat."); }
+                    }}><FileText className="size-3" /></MessageAction>
+                    </div>
                   )}
                 </Message>
               ))}

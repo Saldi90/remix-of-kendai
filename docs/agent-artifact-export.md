@@ -1,0 +1,3 @@
+# Agent artifact export — Word draft
+
+Assistant messages with nonempty text can be exported directly from the message action toolbar as a real editable text-only DOCX using a minimal OPC ZIP container. Headings and paragraphs are mapped; other Markdown syntax remains literal. The export is local to the user's browser, not sent to another service. Partial answers may be exported as drafts; export is not an endorsement of scientific accuracy. The existing Markdown conversation download is retained. No dependencies or database migrations. Test fixtures cover package signatures, XML escaping and size bounds; full tests and Word/LibreOffice opening still require verification. PPTX, structured tables and advanced layout remain pending.
