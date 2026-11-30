@@ -127,9 +127,17 @@
 .brand-name {
   font-size: 23px;
   font-weight: 750;
+  color: #ffffff;
 }
 .brand-name span {
-  color: var(--primary);
+  color: #00bfff;
+}
+/* Keep the wordmark readable on the light appearance. */
+:root[data-theme="light"] .brand-name {
+  color: #111a2a;
+}
+:root[data-theme="light"] .brand-name span {
+  color: #0075b3;
 }
 .header-divider {
   height: 24px;
