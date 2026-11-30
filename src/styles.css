@@ -1117,3 +1117,16 @@
 .slide-preview-diagram span { border:1px solid;border-radius:4px;padding:3%;overflow:hidden; }
 .slide-editor-preview footer { display:flex;justify-content:space-between;font-size:clamp(6px,1vw,10px); }
 @media(max-width:620px){.slide-editor-layout{grid-template-columns:1fr;}.slide-editor-thumbs{display:flex;overflow-x:auto;max-height:90px;}.slide-editor-thumbs button{min-width:105px;max-width:130px;}}
+
+/* One-shot, layout-stable character-by-character welcome tagline. */
+.welcome-typewriter { display: inline-block; min-width: 0; }
+.welcome-typewriter-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.welcome-typewriter-char { position: relative; opacity: 1; animation: kendai-type-char 1ms steps(1,start) both; }
+.welcome-typewriter-char::after { content: ""; position: absolute; top: .08em; bottom: .08em; right: -1px; width: 1px; background: currentColor; opacity: 0; animation: kendai-type-caret 65ms linear both; animation-delay: inherit; pointer-events: none; }
+.welcome-typewriter-char:last-child::after { animation: kendai-type-caret-final 650ms steps(1,end) 3 both; animation-delay: inherit; }
+@keyframes kendai-type-char { from { opacity: 0; } to { opacity: 1; } }
+@keyframes kendai-type-caret { 0%,99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes kendai-type-caret-final { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+:root[data-animation="Lite"] .welcome-typewriter-char, :root[data-animation="Static"] .welcome-typewriter-char { animation: none !important; opacity: 1; }
+:root[data-animation="Lite"] .welcome-typewriter-char::after, :root[data-animation="Static"] .welcome-typewriter-char::after { animation: none !important; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .welcome-typewriter-char { animation: none !important; opacity: 1; } .welcome-typewriter-char::after { animation: none !important; opacity: 0; } }

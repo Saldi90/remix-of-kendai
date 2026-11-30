@@ -404,7 +404,14 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
             </div>
             <span className="welcome-eyebrow">
               <span className="status-dot" />
-              Your Academic Intelligence Partner
+              <span className="welcome-typewriter">
+                <span className="sr-only">Your Academic Intelligence Partner</span>
+                <span className="welcome-typewriter-text" aria-hidden="true">
+                  {Array.from("Your Academic Intelligence Partner").map((char, i) => (
+                    <span className="welcome-typewriter-char" key={i} style={{ animationDelay: `${i * 65}ms` }}>{char}</span>
+                  ))}
+                </span>
+              </span>
             </span>
             <h1>
               Selamat datang{name ? `, ${name}` : " di"}{" "}
