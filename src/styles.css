@@ -1118,15 +1118,148 @@
 .slide-editor-preview footer { display:flex;justify-content:space-between;font-size:clamp(6px,1vw,10px); }
 @media(max-width:620px){.slide-editor-layout{grid-template-columns:1fr;}.slide-editor-thumbs{display:flex;overflow-x:auto;max-height:90px;}.slide-editor-thumbs button{min-width:105px;max-width:130px;}}
 
-/* One-shot, layout-stable character-by-character welcome tagline. */
+/* Continuous typewriter cycle: stable layout, character reveal, short reading hold. */
 .welcome-typewriter { display: inline-block; min-width: 0; }
 .welcome-typewriter-text { white-space: pre-wrap; overflow-wrap: anywhere; }
-.welcome-typewriter-char { position: relative; opacity: 1; animation: kendai-type-char 1ms steps(1,start) both; }
-.welcome-typewriter-char::after { content: ""; position: absolute; top: .08em; bottom: .08em; right: -1px; width: 1px; background: currentColor; opacity: 0; animation: kendai-type-caret 65ms linear both; animation-delay: inherit; pointer-events: none; }
-.welcome-typewriter-char:last-child::after { animation: kendai-type-caret-final 650ms steps(1,end) 3 both; animation-delay: inherit; }
-@keyframes kendai-type-char { from { opacity: 0; } to { opacity: 1; } }
-@keyframes kendai-type-caret { 0%,99% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes kendai-type-caret-final { 0%,49% { opacity: 1; } 50%,100% { opacity: 0; } }
+.welcome-typewriter-char { position: relative; opacity: 1; animation-duration: 5000ms; animation-timing-function: steps(1,end); animation-iteration-count: infinite; }
+.welcome-typewriter-char::after { content: ""; position: absolute; top: .08em; bottom: .08em; right: -1px; width: 1px; background: currentColor; opacity: 0; animation-duration: 5000ms; animation-timing-function: steps(1,end); animation-iteration-count: infinite; pointer-events: none; }
+.welcome-typewriter-char:nth-child(1) { animation-name: kendai-type-loop-1; }
+@keyframes kendai-type-loop-1 { 0% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(1)::after { animation-name: kendai-type-loop-caret-1; }
+@keyframes kendai-type-loop-caret-1 { 0% { opacity: 1; } 1.300%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(2) { animation-name: kendai-type-loop-2; }
+@keyframes kendai-type-loop-2 { 0% { opacity: 0; } 1.300% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(2)::after { animation-name: kendai-type-loop-caret-2; }
+@keyframes kendai-type-loop-caret-2 { 0% { opacity: 0; } 1.300% { opacity: 1; } 2.600%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(3) { animation-name: kendai-type-loop-3; }
+@keyframes kendai-type-loop-3 { 0% { opacity: 0; } 2.600% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(3)::after { animation-name: kendai-type-loop-caret-3; }
+@keyframes kendai-type-loop-caret-3 { 0% { opacity: 0; } 2.600% { opacity: 1; } 3.900%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(4) { animation-name: kendai-type-loop-4; }
+@keyframes kendai-type-loop-4 { 0% { opacity: 0; } 3.900% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(4)::after { animation-name: kendai-type-loop-caret-4; }
+@keyframes kendai-type-loop-caret-4 { 0% { opacity: 0; } 3.900% { opacity: 1; } 5.200%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(5) { animation-name: kendai-type-loop-5; }
+@keyframes kendai-type-loop-5 { 0% { opacity: 0; } 5.200% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(5)::after { animation-name: kendai-type-loop-caret-5; }
+@keyframes kendai-type-loop-caret-5 { 0% { opacity: 0; } 5.200% { opacity: 1; } 6.500%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(6) { animation-name: kendai-type-loop-6; }
+@keyframes kendai-type-loop-6 { 0% { opacity: 0; } 6.500% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(6)::after { animation-name: kendai-type-loop-caret-6; }
+@keyframes kendai-type-loop-caret-6 { 0% { opacity: 0; } 6.500% { opacity: 1; } 7.800%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(7) { animation-name: kendai-type-loop-7; }
+@keyframes kendai-type-loop-7 { 0% { opacity: 0; } 7.800% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(7)::after { animation-name: kendai-type-loop-caret-7; }
+@keyframes kendai-type-loop-caret-7 { 0% { opacity: 0; } 7.800% { opacity: 1; } 9.100%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(8) { animation-name: kendai-type-loop-8; }
+@keyframes kendai-type-loop-8 { 0% { opacity: 0; } 9.100% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(8)::after { animation-name: kendai-type-loop-caret-8; }
+@keyframes kendai-type-loop-caret-8 { 0% { opacity: 0; } 9.100% { opacity: 1; } 10.400%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(9) { animation-name: kendai-type-loop-9; }
+@keyframes kendai-type-loop-9 { 0% { opacity: 0; } 10.400% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(9)::after { animation-name: kendai-type-loop-caret-9; }
+@keyframes kendai-type-loop-caret-9 { 0% { opacity: 0; } 10.400% { opacity: 1; } 11.700%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(10) { animation-name: kendai-type-loop-10; }
+@keyframes kendai-type-loop-10 { 0% { opacity: 0; } 11.700% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(10)::after { animation-name: kendai-type-loop-caret-10; }
+@keyframes kendai-type-loop-caret-10 { 0% { opacity: 0; } 11.700% { opacity: 1; } 13.000%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(11) { animation-name: kendai-type-loop-11; }
+@keyframes kendai-type-loop-11 { 0% { opacity: 0; } 13.000% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(11)::after { animation-name: kendai-type-loop-caret-11; }
+@keyframes kendai-type-loop-caret-11 { 0% { opacity: 0; } 13.000% { opacity: 1; } 14.300%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(12) { animation-name: kendai-type-loop-12; }
+@keyframes kendai-type-loop-12 { 0% { opacity: 0; } 14.300% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(12)::after { animation-name: kendai-type-loop-caret-12; }
+@keyframes kendai-type-loop-caret-12 { 0% { opacity: 0; } 14.300% { opacity: 1; } 15.600%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(13) { animation-name: kendai-type-loop-13; }
+@keyframes kendai-type-loop-13 { 0% { opacity: 0; } 15.600% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(13)::after { animation-name: kendai-type-loop-caret-13; }
+@keyframes kendai-type-loop-caret-13 { 0% { opacity: 0; } 15.600% { opacity: 1; } 16.900%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(14) { animation-name: kendai-type-loop-14; }
+@keyframes kendai-type-loop-14 { 0% { opacity: 0; } 16.900% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(14)::after { animation-name: kendai-type-loop-caret-14; }
+@keyframes kendai-type-loop-caret-14 { 0% { opacity: 0; } 16.900% { opacity: 1; } 18.200%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(15) { animation-name: kendai-type-loop-15; }
+@keyframes kendai-type-loop-15 { 0% { opacity: 0; } 18.200% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(15)::after { animation-name: kendai-type-loop-caret-15; }
+@keyframes kendai-type-loop-caret-15 { 0% { opacity: 0; } 18.200% { opacity: 1; } 19.500%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(16) { animation-name: kendai-type-loop-16; }
+@keyframes kendai-type-loop-16 { 0% { opacity: 0; } 19.500% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(16)::after { animation-name: kendai-type-loop-caret-16; }
+@keyframes kendai-type-loop-caret-16 { 0% { opacity: 0; } 19.500% { opacity: 1; } 20.800%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(17) { animation-name: kendai-type-loop-17; }
+@keyframes kendai-type-loop-17 { 0% { opacity: 0; } 20.800% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(17)::after { animation-name: kendai-type-loop-caret-17; }
+@keyframes kendai-type-loop-caret-17 { 0% { opacity: 0; } 20.800% { opacity: 1; } 22.100%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(18) { animation-name: kendai-type-loop-18; }
+@keyframes kendai-type-loop-18 { 0% { opacity: 0; } 22.100% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(18)::after { animation-name: kendai-type-loop-caret-18; }
+@keyframes kendai-type-loop-caret-18 { 0% { opacity: 0; } 22.100% { opacity: 1; } 23.400%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(19) { animation-name: kendai-type-loop-19; }
+@keyframes kendai-type-loop-19 { 0% { opacity: 0; } 23.400% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(19)::after { animation-name: kendai-type-loop-caret-19; }
+@keyframes kendai-type-loop-caret-19 { 0% { opacity: 0; } 23.400% { opacity: 1; } 24.700%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(20) { animation-name: kendai-type-loop-20; }
+@keyframes kendai-type-loop-20 { 0% { opacity: 0; } 24.700% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(20)::after { animation-name: kendai-type-loop-caret-20; }
+@keyframes kendai-type-loop-caret-20 { 0% { opacity: 0; } 24.700% { opacity: 1; } 26.000%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(21) { animation-name: kendai-type-loop-21; }
+@keyframes kendai-type-loop-21 { 0% { opacity: 0; } 26.000% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(21)::after { animation-name: kendai-type-loop-caret-21; }
+@keyframes kendai-type-loop-caret-21 { 0% { opacity: 0; } 26.000% { opacity: 1; } 27.300%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(22) { animation-name: kendai-type-loop-22; }
+@keyframes kendai-type-loop-22 { 0% { opacity: 0; } 27.300% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(22)::after { animation-name: kendai-type-loop-caret-22; }
+@keyframes kendai-type-loop-caret-22 { 0% { opacity: 0; } 27.300% { opacity: 1; } 28.600%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(23) { animation-name: kendai-type-loop-23; }
+@keyframes kendai-type-loop-23 { 0% { opacity: 0; } 28.600% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(23)::after { animation-name: kendai-type-loop-caret-23; }
+@keyframes kendai-type-loop-caret-23 { 0% { opacity: 0; } 28.600% { opacity: 1; } 29.900%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(24) { animation-name: kendai-type-loop-24; }
+@keyframes kendai-type-loop-24 { 0% { opacity: 0; } 29.900% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(24)::after { animation-name: kendai-type-loop-caret-24; }
+@keyframes kendai-type-loop-caret-24 { 0% { opacity: 0; } 29.900% { opacity: 1; } 31.200%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(25) { animation-name: kendai-type-loop-25; }
+@keyframes kendai-type-loop-25 { 0% { opacity: 0; } 31.200% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(25)::after { animation-name: kendai-type-loop-caret-25; }
+@keyframes kendai-type-loop-caret-25 { 0% { opacity: 0; } 31.200% { opacity: 1; } 32.500%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(26) { animation-name: kendai-type-loop-26; }
+@keyframes kendai-type-loop-26 { 0% { opacity: 0; } 32.500% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(26)::after { animation-name: kendai-type-loop-caret-26; }
+@keyframes kendai-type-loop-caret-26 { 0% { opacity: 0; } 32.500% { opacity: 1; } 33.800%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(27) { animation-name: kendai-type-loop-27; }
+@keyframes kendai-type-loop-27 { 0% { opacity: 0; } 33.800% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(27)::after { animation-name: kendai-type-loop-caret-27; }
+@keyframes kendai-type-loop-caret-27 { 0% { opacity: 0; } 33.800% { opacity: 1; } 35.100%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(28) { animation-name: kendai-type-loop-28; }
+@keyframes kendai-type-loop-28 { 0% { opacity: 0; } 35.100% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(28)::after { animation-name: kendai-type-loop-caret-28; }
+@keyframes kendai-type-loop-caret-28 { 0% { opacity: 0; } 35.100% { opacity: 1; } 36.400%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(29) { animation-name: kendai-type-loop-29; }
+@keyframes kendai-type-loop-29 { 0% { opacity: 0; } 36.400% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(29)::after { animation-name: kendai-type-loop-caret-29; }
+@keyframes kendai-type-loop-caret-29 { 0% { opacity: 0; } 36.400% { opacity: 1; } 37.700%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(30) { animation-name: kendai-type-loop-30; }
+@keyframes kendai-type-loop-30 { 0% { opacity: 0; } 37.700% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(30)::after { animation-name: kendai-type-loop-caret-30; }
+@keyframes kendai-type-loop-caret-30 { 0% { opacity: 0; } 37.700% { opacity: 1; } 39.000%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(31) { animation-name: kendai-type-loop-31; }
+@keyframes kendai-type-loop-31 { 0% { opacity: 0; } 39.000% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(31)::after { animation-name: kendai-type-loop-caret-31; }
+@keyframes kendai-type-loop-caret-31 { 0% { opacity: 0; } 39.000% { opacity: 1; } 40.300%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(32) { animation-name: kendai-type-loop-32; }
+@keyframes kendai-type-loop-32 { 0% { opacity: 0; } 40.300% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(32)::after { animation-name: kendai-type-loop-caret-32; }
+@keyframes kendai-type-loop-caret-32 { 0% { opacity: 0; } 40.300% { opacity: 1; } 41.600%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(33) { animation-name: kendai-type-loop-33; }
+@keyframes kendai-type-loop-33 { 0% { opacity: 0; } 41.600% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(33)::after { animation-name: kendai-type-loop-caret-33; }
+@keyframes kendai-type-loop-caret-33 { 0% { opacity: 0; } 41.600% { opacity: 1; } 42.900%, 100% { opacity: 0; } }
+.welcome-typewriter-char:nth-child(34) { animation-name: kendai-type-loop-34; }
+@keyframes kendai-type-loop-34 { 0% { opacity: 0; } 42.900% { opacity: 1; } 100% { opacity: 1; } }
+.welcome-typewriter-char:nth-child(34)::after { animation-name: kendai-type-loop-caret-34; }
+@keyframes kendai-type-loop-caret-34 { 0% { opacity: 0; } 42.900% { opacity: 1; } 49.900% { opacity: 0; } 56.900% { opacity: 1; } 63.900% { opacity: 0; } 70.900% { opacity: 1; } 77.900% { opacity: 0; } 84.900% { opacity: 1; } 91.900% { opacity: 0; } 98.900% { opacity: 1; } 100% { opacity: 0; } }
 :root[data-animation="Lite"] .welcome-typewriter-char, :root[data-animation="Static"] .welcome-typewriter-char { animation: none !important; opacity: 1; }
 :root[data-animation="Lite"] .welcome-typewriter-char::after, :root[data-animation="Static"] .welcome-typewriter-char::after { animation: none !important; opacity: 0; }
 @media (prefers-reduced-motion: reduce) { .welcome-typewriter-char { animation: none !important; opacity: 1; } .welcome-typewriter-char::after { animation: none !important; opacity: 0; } }
+

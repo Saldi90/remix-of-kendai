@@ -408,7 +408,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                 <span className="sr-only">Your Academic Intelligence Partner</span>
                 <span className="welcome-typewriter-text" aria-hidden="true">
                   {Array.from("Your Academic Intelligence Partner").map((char, i) => (
-                    <span className="welcome-typewriter-char" key={i} style={{ animationDelay: `${i * 65}ms` }}>{char}</span>
+                    <span className="welcome-typewriter-char" key={i}>{char}</span>
                   ))}
                 </span>
               </span>
