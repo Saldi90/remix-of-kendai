@@ -1,0 +1,3 @@
+# Research statistics engine
+
+Local raw-score Cronbach alpha, corrected item-total correlations, alpha-if-deleted, Jarque–Bera/skewness/kurtosis, Spearman rank correlation, Mann–Whitney U and Wilcoxon signed-rank. Complete-case analysis, averaged ranks, tie/continuity correction, approximate p values withheld for small samples as documented in UI. Negative alpha retained; no automatic validity verdict, no reverse coding, no exact/permutation tests, no Shapiro–Wilk. Existing XLSX/CSV output and manual AI handoff available. Reference fixtures independently calculated with installed SciPy/NumPy, repository tests not yet run. No API usage or credit charges.

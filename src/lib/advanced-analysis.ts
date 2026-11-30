@@ -1,7 +1,7 @@
 import { numericValue, type Dataset, type Cell } from "./data-analysis";
 
 export type DecimalMode="dot"|"comma";
-export type AnalysisMethod="linear"|"paired"|"welch"|"anova"|"multiple";
+export type AnalysisMethod="linear"|"paired"|"welch"|"anova"|"multiple"|"reliability"|"normality"|"spearman"|"mannwhitney"|"wilcoxon";
 export type AnalysisResult={method:AnalysisMethod; rows:Cell[][]; points?:{x:number;y:number}[]; line?:{slope:number;intercept:number}; p:number|null; excluded:number; note:string};
 const lanczos=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];
 function logGamma(z:number):number{
@@ -145,4 +145,84 @@ export function multipleAnalysis(data:Dataset,predictors:number[],ycol:number,de
  }
  rows.push(["Catatan",perfect?"Kecocokan hampir sempurna; inferensi residual tidak stabil.":"p model menguji semua slope = 0; p tiap prediktor bersifat kondisional."]);
  return {method:"multiple",p:prob,excluded:data.rows.length-n,rows,note:"OLS dengan intercept, 2–5 prediktor numerik, complete-case. Periksa linearitas, independensi, homoskedastisitas, normalitas residual, multikolinearitas dan pencilan. Koefisien tidak membuktikan kausalitas."};
+}
+
+function correlation(x:number[],y:number[]):number|null{
+ const mx=moments(x).mean,my=moments(y).mean;let xx=0,yy=0,xy=0;
+ for(let i=0;i<x.length;i++){const a=x[i]-mx,b=y[i]-my;xx+=a*a;yy+=b*b;xy+=a*b;}
+ if(!(xx>0&&yy>0))return null;const r=xy/Math.sqrt(xx)/Math.sqrt(yy);
+ return Number.isFinite(r)?Math.max(-1,Math.min(1,r)):null;
+}
+function alpha(items:number[][]):number|null{
+ const k=items.length;if(k<2)return null;
+ const total=items[0].map((_,i)=>items.reduce((s,col)=>s+col[i],0));
+ const variance=moments(total).variance;if(!(variance>0))return null;
+ const a=k/(k-1)*(1-items.reduce((s,col)=>s+moments(col).variance,0)/variance);
+ return Number.isFinite(a)?a:null;
+}
+export function reliabilityAnalysis(data:Dataset,columns:number[],decimal:DecimalMode):AnalysisResult{
+ if(columns.length<2||columns.length>20||new Set(columns).size!==columns.length||columns.some(c=>!Number.isInteger(c)||c<0||c>=data.headers.length))throw Error("Pilih 2–20 item numerik berbeda.");
+ const complete=data.rows.flatMap(row=>{const values=columns.map(c=>numericValue(row[c]??"",decimal));return values.some(v=>v===undefined)?[]:[values as number[]];});
+ const n=complete.length;if(n<3)throw Error("Reliabilitas memerlukan minimal 3 responden lengkap.");
+ const items=columns.map((_,i)=>complete.map(row=>row[i]));
+ const a=alpha(items),excluded=data.rows.length-n;
+ const rows:Cell[][]=[["Metode","Cronbach's Alpha (raw scores)"],["N lengkap",n],["Dikeluarkan",excluded],["Jumlah item",items.length],["Cronbach's Alpha",a]];
+ for(let j=0;j<items.length;j++){
+  const rest=items.filter((_,i)=>i!==j),total=complete.map((_,i)=>rest.reduce((s,col)=>s+col[i],0)),name=data.headers[columns[j]];
+  rows.push(["Corrected item-total r · "+name,correlation(items[j],total)],["Alpha jika item dihapus · "+name,alpha(rest)]);
+ }
+ rows.push(["Catatan",a===null?"Varians skor total nol; alpha tidak terdefinisi.":"Alpha dapat negatif; periksa arah skor dan kesesuaian konstruk."]);
+ return {method:"reliability",p:null,excluded,rows,note:"Gunakan item dari satu konstruk, dengan arah skor yang sudah sesuai (reverse coding dilakukan sebelum impor). Alpha dan korelasi item-total mengukur konsistensi internal, bukan bukti tunggal validitas. Tidak ada keputusan valid/tidak valid otomatis."};
+}
+export function normalityAnalysis(data:Dataset,col:number,decimal:DecimalMode):AnalysisResult{
+ if(!Number.isInteger(col)||col<0||col>=data.headers.length)throw Error("Pilih kolom numerik.");
+ const values=data.rows.flatMap(row=>{const value=numericValue(row[col]??"",decimal);return value===undefined?[]:[value];});
+ const n=values.length;if(n<3)throw Error("Minimal tiga nilai numerik valid.");
+ const mean=moments(values).mean,scale=Math.max(...values.map(v=>Math.abs(v-mean)));
+ if(!(scale>0))throw Error("Variabel konstan; normalitas tidak dapat dinilai.");
+ let m2=0,m3=0,m4=0;for(const v of values){const z=(v-mean)/scale;m2+=z*z/n;m3+=z*z*z/n;m4+=z*z*z*z/n;}
+ const skew=m3/m2**1.5,kurtosis=m4/m2**2-3,jb=n/6*(skew*skew+kurtosis*kurtosis/4);
+ const p=n>=20?Math.exp(-jb/2):null;
+ return {method:"normality",p,excluded:data.rows.length-n,rows:[["Metode","Jarque–Bera (asimtotik)"],["Variabel",data.headers[col]],["N valid",n],["Dikeluarkan",data.rows.length-n],["Skewness (momen)",skew],["Excess kurtosis (momen)",kurtosis],["Jarque–Bera",jb],["p pendekatan χ²(2)",p],["Catatan",p===null?"N < 20: hanya statistik distribusi, p tidak ditampilkan.":"p pendekatan, bukan uji exact; kalibrasi sampel kecil dapat buruk."]],note:"Periksa histogram, Q-Q plot dan pencilan. Jarque–Bera asimtotik terutama sesuai sampel besar; gagal menolak normalitas bukan bukti distribusi normal. Untuk regresi, periksa residual, bukan otomatis variabel mentah."};
+}
+function rank(values:number[]){
+ const order=values.map((v,i)=>({v,i})).sort((a,b)=>a.v-b.v),ranks=Array<number>(values.length).fill(0);
+ let ties=0;for(let i=0;i<order.length;){let j=i+1;while(j<order.length&&order[j].v===order[i].v)j++;const size=j-i;ties+=size**3-size;for(let k=i;k<j;k++)ranks[order[k].i]=(i+1+j)/2;i=j;}
+ return {ranks,ties};
+}
+// Standard normal two-sided tail using erfc approximation (Horner evaluation).
+function normalTail(z:number){
+ const x=Math.abs(z)/Math.SQRT2,t=1/(1+0.5*x);
+ const c=[1.00002368,0.37409196,0.09678418,-0.18628806,0.27886807,-1.13520398,1.48851587,-0.82215223,0.17087277];
+ let poly=0;for(let i=c.length-1;i>=0;i--)poly=c[i]+t*poly;
+ return Math.max(0,Math.min(1,t*Math.exp(-x*x-1.26551223+t*poly)));
+}
+export function spearmanAnalysis(data:Dataset,xcol:number,ycol:number,decimal:DecimalMode):AnalysisResult{
+ const valid=pairs(data,xcol,ycol,decimal),n=valid.length;if(n<3)throw Error("Minimal tiga pasangan numerik valid.");
+ const x=rank(valid.map(p=>p.x)),y=rank(valid.map(p=>p.y)),rho=correlation(x.ranks,y.ranks);
+ if(rho===null)throw Error("Variabel konstan; korelasi rank tidak terdefinisi.");
+ const p=n>=10&&Math.abs(rho)<1-1e-14?tTwoSided(rho*Math.sqrt((n-2)/(1-rho*rho)),n-2):null;
+ return {method:"spearman",p,excluded:data.rows.length-n,rows:[["Metode","Spearman rank correlation"],["X",data.headers[xcol]],["Y",data.headers[ycol]],["N pasangan",n],["Dikeluarkan",data.rows.length-n],["Spearman rho",rho],["p dua sisi (pendekatan t)",p]],note:"Rank rata-rata untuk ties. p pendekatan t hanya ditampilkan untuk N ≥ 10 dan korelasi tidak sempurna; kurang akurat pada sampel kecil atau banyak ties. Observasi harus independen. Hubungan monoton tidak membuktikan kausalitas."};
+}
+export function mannWhitneyAnalysis(data:Dataset,groupCol:number,valueCol:number,a:string,b:string,decimal:DecimalMode):AnalysisResult{
+ checkColumns(data,groupCol,valueCol);if(!a||!b||a===b)throw Error("Pilih dua kelompok berbeda.");
+ const aa:number[]=[],bb:number[]=[];
+ for(const row of data.rows){const g=(row[groupCol]??"").trim(),v=numericValue(row[valueCol]??"",decimal);if(v===undefined)continue;if(g===a)aa.push(v);else if(g===b)bb.push(v);}
+ const n1=aa.length,n2=bb.length,n=n1+n2;if(n1<2||n2<2)throw Error("Minimal dua nilai valid per kelompok.");
+ const {ranks,ties}=rank([...aa,...bb]);
+ const u1=ranks.slice(0,n1).reduce((s,r)=>s+r,0)-n1*(n1+1)/2,u2=n1*n2-u1;
+ const variance=n1*n2/12*(n+1-ties/(n*(n-1)));
+ const z=variance>0?Math.max(0,Math.abs(u1-n1*n2/2)-0.5)/Math.sqrt(variance):null;
+ const p=n1>=10&&n2>=10&&z!==null?normalTail(z):null;
+ return {method:"mannwhitney",p,excluded:data.rows.length-n,rows:[["Metode","Mann–Whitney U (dua sisi)"],["Kelompok A",a],["Kelompok B",b],["Variabel",data.headers[valueCol]],["N A",n1],["N B",n2],["Dikeluarkan",data.rows.length-n],["U A",u1],["U B",u2],["Rank-biserial (A − B)",2*u1/(n1*n2)-1],["p dua sisi (normal)",p]],note:"Kelompok independen; koreksi ties dan kontinuitas. p asimtotik hanya untuk ≥10 observasi per kelompok dan varians rank positif. Uji perbedaan distribusi/stochastic ordering; interpretasi median memerlukan bentuk distribusi serupa. Tidak ada p exact."};
+}
+export function wilcoxonAnalysis(data:Dataset,before:number,after:number,decimal:DecimalMode):AnalysisResult{
+ const valid=pairs(data,before,after,decimal),diff=valid.map(p=>p.y-p.x),nonzero=diff.filter(v=>v!==0),n=nonzero.length;
+ if(n<2)throw Error("Minimal dua selisih nonnol; pasangan dengan selisih nol dikeluarkan dari rank.");
+ const {ranks,ties}=rank(nonzero.map(Math.abs));
+ const plus=ranks.reduce((s,r,i)=>s+(nonzero[i]>0?r:0),0),total=n*(n+1)/2,minus=total-plus;
+ const variance=n*(n+1)*(2*n+1)/24-ties/48;
+ const z=variance>0?Math.max(0,Math.abs(plus-total/2)-0.5)/Math.sqrt(variance):null;
+ const p=n>=10&&z!==null?normalTail(z):null;
+ return {method:"wilcoxon",p,excluded:data.rows.length-valid.length,rows:[["Metode","Wilcoxon signed-rank (dua sisi)"],["Sebelum",data.headers[before]],["Sesudah",data.headers[after]],["Pasangan lengkap",valid.length],["Selisih nol",valid.length-n],["N rank",n],["Pasangan tidak valid",data.rows.length-valid.length],["W positif",plus],["W negatif",minus],["W minimum",Math.min(plus,minus)],["Rank-biserial", (plus-minus)/total],["p dua sisi (normal)",p]],note:"Pasangan harus terkait, selisih antarpasangan independen dan distribusi selisih simetris untuk interpretasi lokasi. Selisih nol diabaikan (metode Wilcox), koreksi ties dan kontinuitas; p asimtotik hanya untuk ≥10 selisih nonnol. Tidak ada p exact."};
 }
