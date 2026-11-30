@@ -20,6 +20,7 @@ import {
   Moon,
   ShieldCheck,
   Search,
+  Library,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -145,6 +146,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <DropdownMenuItem onClick={() => void navigate({ to: "/modules" })}>
                   AI Agent Store
                 </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void navigate({ to: "/modules/$module", params: { module: "knowledge" } })}>Perpustakaan dokumen</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -245,6 +247,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         {label}
                       </Link>
                     ))}
+                  {("perpustakaan dokumen".includes(search.toLowerCase())) && <Link to="/modules/$module" params={{module:"knowledge"}} onClick={()=>setSidebar(false)}><Library className="size-4"/>Perpustakaan dokumen</Link>}
                   {account?.isAdmin && (
                     <Link to="/admin" onClick={() => setSidebar(false)}>
                       <ShieldCheck className="size-4" />
