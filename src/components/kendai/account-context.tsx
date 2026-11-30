@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { getAccount, saveThemePreference } from "@/lib/account.functions";
+import { getAccount, saveThemePreference, repairOwnAccount } from "@/lib/account.functions";
 import { useServerFn } from "@tanstack/react-start";
 import {
   normalizeTheme, readGuestTheme, resolveTheme, writeGuestTheme,
@@ -35,11 +35,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const load = useServerFn(getAccount);
   const saveTheme = useServerFn(saveThemePreference);
+  const repair = useServerFn(repairOwnAccount);
   const { data: account, isError: accountError } = useQuery({
     queryKey: ["account", user?.id],
     queryFn: async () => {
-      const result = await load();
-      if (!user || result.profile.id !== user.id) throw new Error("Sesi profil berubah.");
+      if (!user) throw new Error("Sesi belum tersedia.");
+      let result: Account | undefined;
+      try { result = await load(); } catch { /* Profile may be missing. Repair checks verified identity server-side. */ }
+      if(result && result.profile.id!==user.id)throw Error("Sesi profil berubah.");
+      if(!result || result.roleStatus!=="ready"){
+        await repair({data:{userId:user.id}});
+        result=await load();
+      }
+      if(result.profile.id!==user.id||result.roleStatus!=="ready")throw Error("Profil atau role belum siap.");
       return result;
     },
     enabled: !!user,

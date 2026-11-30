@@ -15,9 +15,19 @@ export const getAccount = createServerFn({ method: "GET" })
     return {
       profile: profile.data,
       wallet: wallet.data,
+      roles: roles.error ? [] : roles.data?.map(r=>r.role)??[],
+      roleStatus: roles.error ? "unavailable" as const : roles.data?.length ? "ready" as const : "missing" as const,
       isAdmin: !roles.error && (roles.data?.some((r) => r.role === "admin" || r.role === "owner") ?? false),
       isDeveloper: !roles.error && canViewDeveloper(roles.data?.map(r=>r.role)??[]),
     };
+  });
+export const repairOwnAccount = createServerFn({method:"POST"})
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({userId:z.string().uuid()}))
+  .handler(async ({context,data})=>{
+    if(context.userId!==data.userId)throw Error("Sesi akun berubah.");
+    const {ensureOwnAccount}=await import("./account-provision.server");
+    return ensureOwnAccount(context.supabase,context.userId);
   });
 export const saveProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

@@ -124,7 +124,7 @@ export function AccountDialog({
         </div>
         {user && !account ? (
           <div className="space-y-3" role="status">
-            <p className="text-sm text-muted-foreground">{accountError ? "Profil belum berhasil dimuat." : "Memuat profil Anda…"}</p>
+            <p className="text-sm text-muted-foreground">{accountError ? "Profil atau role akun belum dapat disiapkan. Pastikan email sudah terverifikasi. Coba lagi atau hubungi pengelola." : "Memeriksa profil dan role akun…"}</p>
             {accountError && <Button type="button" variant="outline" onClick={refresh}>Coba lagi</Button>}
           </div>
         ) : user && account ? (
@@ -135,7 +135,7 @@ export function AccountDialog({
               void update(e.currentTarget);
             }}
           >
-            {profileView && <AvatarEditor/>}
+            {profileView && <><AvatarEditor/><p className="text-xs text-muted-foreground">Role akun: {account.roles.join(", ") || "Belum tersedia"}</p><p className="text-xs text-muted-foreground break-all">ID akun: {user.id}</p></>}
             {profileView ? (
               <div className="form-grid">
                 {[
