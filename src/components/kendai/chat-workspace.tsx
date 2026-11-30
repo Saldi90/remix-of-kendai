@@ -71,7 +71,7 @@ import { FreeSessionMeter } from "./free-session-meter";
 import { creditState, CREDIT_EXHAUSTED_MESSAGE, CREDIT_UNAVAILABLE_MESSAGE } from "@/lib/free-usage";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import logo from "@/assets/kendai-anoa.png.asset.json";
+const logo={url:"/favicon.png"}; // Local fallback until the original mascot PNG is exported.
 export function ChatWorkspace({ id, initialMode = "auto" }: { id?: string; initialMode?: AgentMode }) {
   const { user } = useAccount();
   return <ChatWorkspaceView key={`${user?.id ?? "guest"}:${id ?? "new"}:${initialMode}`} id={id} initialMode={initialMode} />;
@@ -435,7 +435,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           <section className="welcome">
             <div className="mascot-scene">
               <span className="mascot-orbit" />
-              <img src={logo.url} alt="Maskot anoa robotik KendAI" />
+              <img src={logo.url} alt="KendAI" />
             </div>
             <span className="welcome-eyebrow">
               <span className="status-dot" />

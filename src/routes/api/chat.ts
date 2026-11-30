@@ -1,6 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/integrations/supabase/types";
 import { streamFreeChat } from "@/lib/openai-chat.server";
 import { composeInstructions } from "@/lib/ai-config";
 import { FREE_CHAT_MODEL } from "@/lib/chat-models";
@@ -15,30 +13,16 @@ export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const token = request.headers.get("authorization")?.replace(/^Bearer /, "");
+        const token = /^Bearer ([^\s,]+)$/.exec(request.headers.get("authorization")??"")?.[1];
         if (!token)
           return Response.json(
             { error: "Silakan masuk untuk menggunakan KendAI." },
             { status: 401 },
           );
-        const url = process.env["SUPABASE_URL"];
-        const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-        if (!url || !key)
-          return Response.json({ error: "Layanan akun belum tersedia." }, { status: 503 });
-        const db = createClient<Database>(url, key, {
-          auth: { persistSession: false, autoRefreshToken: false },
-          global: {
-            headers: { Authorization: `Bearer ${token}` },
-            fetch: (input, init) => {
-              const headers = new Headers(init?.headers);
-              headers.set("apikey", key);
-              if (headers.get("Authorization") === `Bearer ${key}`) headers.delete("Authorization");
-              return fetch(input, { ...init, headers });
-            },
-          },
-        });
+        const db=await import("@/integrations/supabase/client.server").then(m=>m.userSupabase(token)).catch(()=>null);
+        if(!db)return Response.json({error:"Konfigurasi Supabase KendAI belum tersedia."},{status:503});
         const { data: identity, error: authError } = await db.auth.getUser(token);
-        if (authError || !identity.user)
+        if (authError || !identity.user || identity.user.is_anonymous)
           return Response.json(
             { error: "Sesi Anda berakhir. Silakan masuk kembali." },
             { status: 401 },

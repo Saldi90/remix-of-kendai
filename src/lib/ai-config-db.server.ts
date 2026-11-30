@@ -1,4 +1,5 @@
-import {createClient,type SupabaseClient} from "@supabase/supabase-js";
+import type {SupabaseClient} from "@supabase/supabase-js";
+import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import type {Json} from "@/integrations/supabase/types";
 import {z} from "zod";
 import {aiConfigSchema,providerId,protocolId,discoveredModelId,validatedBase,type AIConfig,type ApprovedProvider,type ProviderInput} from "./ai-config";
@@ -7,22 +8,16 @@ type ProviderRow={id:string;label:string;base_url:string;protocol:string;approve
 type Table<R>={Row:R;Insert:R;Update:Partial<R>;Relationships:[]};
 type CredentialRow={provider_id:string;key_ciphertext:string;key_iv:string;key_version:number;updated_at:string;updated_by:string};
 type SettingsDb={public:{Tables:{kendai_ai_settings:Table<SettingsRow>;kendai_ai_providers:Table<ProviderRow>;kendai_ai_credentials:Table<CredentialRow>};Views:{};Functions:{kendai_register_provider:{Args:{p_id:string;p_label:string;p_base_url:string;p_protocol:string;p_approved_models:string[];p_free_models:string[];p_ciphertext:string;p_iv:string;p_actor:string};Returns:undefined};kendai_save_ai_settings:{Args:{p_expected:string|null;p_revision:string;p_config:Json;p_instructions:string;p_actor:string};Returns:string}};Enums:{};CompositeTypes:{}}};
-let client:SupabaseClient<SettingsDb>|undefined;
-export const databaseConfigEnabled=()=>process.env["KENDAI_AI_CONFIG_ENABLED"]==="true";
+// All configuration now lives in the same owner-controlled Supabase project.
+export const databaseConfigEnabled=()=>process.env["KENDAI_AI_CONFIG_ENABLED"]!=="false";
 export function configDatabase(){
- if(client)return client;
- const raw=process.env["KENDAI_CONFIG_SUPABASE_URL"]?.trim(),key=process.env["KENDAI_CONFIG_SUPABASE_SERVICE_ROLE_KEY"]?.trim();
- if(!raw||!key)throw Error("Database Supabase konfigurasi belum dihubungkan.");
- const url=new URL(raw);
- if(url.protocol!=="https:"||url.username||url.password||url.search||url.hash||url.pathname!=="/")throw Error("URL Supabase konfigurasi harus HTTPS origin.");
- if(key.startsWith("sb_publishable_"))throw Error("Gunakan server secret atau service role, bukan publishable key.");
- client=createClient<SettingsDb>(url.origin,key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:(input,init)=>{
- const headers=new Headers(init?.headers);headers.set("apikey",key);if(key.startsWith("sb_secret_")&&headers.get("authorization")==="Bearer "+key)headers.delete("authorization");return fetch(input,{...init,headers,redirect:"error"});
- }}});
+ // Old independent config env is deliberately ignored; one project and one admin client.
+ // Touch the lazy client to validate runtime credentials before readiness checks.
+ const client=supabaseAdmin as unknown as SupabaseClient<SettingsDb>;
+ void client.auth;
  return client;
 }
 const db=new Proxy({} as SupabaseClient<SettingsDb>,{get(_target,prop){const c=configDatabase();const v=Reflect.get(c,prop,c);return typeof v==="function"?v.bind(c):v;}});
-
 function bytesToBase64(bytes:Uint8Array){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s);}
 function base64ToBytes(s:string){return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
 async function encryptionKey(){
@@ -44,7 +39,7 @@ export async function providerSetupStatus(){
  let allowedUrls:string[]=[];
  try{allowedUrls=[...new Set(allowed.map(validatedBase))];}catch{return {ready:false,allowedUrls,reason:"Daftar Base URL server tidak valid."};}
  if(!databaseConfigEnabled())return {ready:false,allowedUrls,reason:"Mode database belum aktif. Jalankan skema Supabase mandiri lalu atur KENDAI_AI_CONFIG_ENABLED=true."};
- try{configDatabase();}catch{return {ready:false,allowedUrls,reason:"URL dan server secret Supabase konfigurasi belum tersedia."};}
+ try{configDatabase();}catch{return {ready:false,allowedUrls,reason:"Server secret Supabase KendAI belum tersedia atau salah proyek."};}
  try{await encryptionKey();}catch{return {ready:false,allowedUrls,reason:"Secret enkripsi belum tersedia atau bukan Base64 32 byte."};}
  if(!allowedUrls.length)return {ready:false,allowedUrls,reason:"Belum ada Base URL yang disetujui owner di KENDAI_AI_ALLOWED_BASE_URLS."};
  const [settings,providers,credentials]=await Promise.all([db.from("kendai_ai_settings").select("id").limit(1),db.from("kendai_ai_providers").select("id").limit(1),db.from("kendai_ai_credentials").select("provider_id").limit(1)]);

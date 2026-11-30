@@ -3,7 +3,6 @@ import { Eye, EyeOff } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useAccount } from "./account-context";
@@ -71,11 +70,8 @@ export function AccountDialog({
   async function social(provider: "google") {
     setBusy(true);
     try {
-      const result = await lovable.auth.signInWithOAuth(provider, {
-        redirect_uri: window.location.origin,
-      });
-      if (result.error) throw result.error;
-      if (!result.redirected) onOpenChange(false);
+      const {error}=await supabase.auth.signInWithOAuth({provider,options:{redirectTo:window.location.origin+"/"}});
+      if(error)throw error;
     } catch {
       setNotice("Belum berhasil masuk. Silakan coba kembali.");
     } finally {

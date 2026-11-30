@@ -27,7 +27,7 @@ export const repairOwnAccount = createServerFn({method:"POST"})
   .handler(async ({context,data})=>{
     if(context.userId!==data.userId)throw Error("Sesi akun berubah.");
     const {ensureOwnAccount}=await import("./account-provision.server");
-    return ensureOwnAccount(context.supabase,context.userId);
+    return ensureOwnAccount(context.supabase,context.userId,context.token);
   });
 export const saveProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

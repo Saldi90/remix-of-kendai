@@ -4,8 +4,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 
 // Only a verified, authenticated account may repair its own missing basic rows.
 // Never trust client-supplied email, role, metadata role, or another account ID.
-export async function ensureOwnAccount(db:SupabaseClient<Database>,userId:string){
- const {data:identity,error:authError}=await db.auth.getUser();
+export async function ensureOwnAccount(db:SupabaseClient<Database>,userId:string,token:string){
+ const {data:identity,error:authError}=await db.auth.getUser(token);
  const user=identity.user;
  if(authError||!user||user.id!==userId||!user.email_confirmed_at||user.is_anonymous)throw Error("Akun belum terverifikasi. Konfirmasi email lalu masuk kembali.");
  // Use the trusted server client for the missing-row check, so a hidden row is
@@ -22,7 +22,7 @@ export async function ensureOwnAccount(db:SupabaseClient<Database>,userId:string
   if(result.error)throw Error("Profil belum dapat dibuat. Hubungi pengelola.");
  }
  if(roles.data.length===0){
-  // Requires a UNIQUE(user_id,role) constraint managed by Lovable.
+  // Requires a UNIQUE(user_id,role) constraint from KendAI database foundation.
   // If absent, fail safely rather than inserting duplicate rows on concurrent logins.
   const result=await supabaseAdmin.from("user_roles").upsert({user_id:userId,role:"user"},{onConflict:"user_id,role",ignoreDuplicates:true});
   if(result.error){

@@ -1,4 +1,4 @@
-# Local environment files (existing tracked public .env is not removed)
+# Local environment files (tracked .env contains public project coordinates only)
 .env
 .env.*
 !.env.example

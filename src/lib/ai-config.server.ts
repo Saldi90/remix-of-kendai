@@ -2,7 +2,7 @@ import {DEFAULT_AI_CONFIG,OPENAI_BASE,modelId,discoveredModelId,protocolId,parse
 import {databaseConfigEnabled,readDatabaseConfig,storeDatabaseConfig,databaseProviders,getDatabaseProviderKey,addDatabaseProvider,providerSetupStatus} from "./ai-config-db.server";
 import type {ProviderInput} from "./ai-config";
 const MAX_BYTES=40000;
-const enabled=()=>process.env["KENDAI_AI_CONFIG_ENABLED"]==="true";
+const enabled=databaseConfigEnabled;
 function models(raw:string|undefined){return [...new Set(["gpt-4o",...(raw??"").split(",").map(v=>v.trim()).filter(v=>modelId.safeParse(v).success)])].slice(0,20);}
 function ids(raw:string|undefined){return [...new Set((raw??"").split(",").map(v=>v.trim()).filter(v=>discoveredModelId.safeParse(v).success))].slice(0,300);}
 export function environmentProviders():ApprovedProvider[]{
