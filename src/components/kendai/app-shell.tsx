@@ -37,7 +37,6 @@ import { listConversations, saveProfile } from "@/lib/account.functions";
 import { profileSchema } from '@/lib/kendai';
 import { DEFAULT_SIDEBAR_OPEN } from "@/lib/kendai";
 import { supabase } from "@/integrations/supabase/client";
-import logo from "@/assets/kendai-anoa.png.asset.json";
 export function IconButton({
   label,
   children,
@@ -109,10 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu />
             </IconButton>
             <Link to="/" className="flex items-center gap-2 no-underline text-foreground">
-              <img src={logo.url} alt="Logo KendAI" className="size-9 object-contain" />
-              <span className="brand-name">
-                Kend<span>AI</span>
-              </span>
+              <span className="brand-name brand-gradient">KendAI</span>
             </Link>
             <span className="header-divider" />
             <DropdownMenu>
