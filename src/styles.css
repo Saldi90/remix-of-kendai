@@ -969,3 +969,45 @@
 @keyframes kendai-composer-orbit {
   to { --kendai-composer-angle: 360deg; }
 }
+
+/* Breathing room around the animated conversation card. */
+.kendai-composer {
+  margin: clamp(24px, 4vw, 36px) auto 0;
+}
+.kendai-composer + .composer-note,
+.kendai-composer ~ .composer-note {
+  margin: 18px auto 0;
+  padding-inline: 8px;
+  line-height: 1.7;
+}
+.workspace .prompt-chips {
+  margin-top: 24px;
+  margin-bottom: 36px;
+}
+.kendai-composer .composer-bottom {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.kendai-composer .composer-model-trigger {
+  height: 30px;
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 11px;
+  background: var(--secondary);
+}
+.model-free-label {
+  display: inline-block;
+  color: var(--foreground);
+  background: color-mix(in oklch, var(--green) 20%, var(--card));
+  border: 1px solid color-mix(in oklch, var(--green) 48%, var(--border));
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 10px;
+  line-height: 1.4;
+}
+@media (max-width: 700px) {
+  .kendai-composer { margin-top: 24px; }
+  .kendai-composer ~ .composer-note { margin-top: 15px; }
+  .workspace .prompt-chips { margin-top: 20px; margin-bottom: 28px; }
+  .kendai-composer .composer-bottom > div:last-child { margin-left: auto; }
+}

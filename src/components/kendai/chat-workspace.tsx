@@ -15,8 +15,12 @@ import {
   ShieldCheck,
   Plus,
   UserRound,
+  LockKeyhole,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
 import {
   PromptInput,
   PromptInputTextarea,
@@ -108,7 +112,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ prompt: text, ...(conversationId ? { conversationId } : {}) }),
+        body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, ...(conversationId ? { conversationId } : {}) }),
         signal: control.signal,
       });
       if (!response.ok) {
@@ -360,7 +364,26 @@ export function ChatWorkspace({ id }: { id?: string }) {
             </Button>
           </div>
           <div className="flex gap-3 items-center">
-            <span className="desktop-only text-[9px] text-muted-foreground">GPT-6 Astra</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="composer-model-trigger" aria-label="Pilih model AI, GPT-4o Free" disabled={status === "streaming" || status === "submitted"}>
+                  GPT-4o <span className="model-free-label">Free</span><ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" side="top" className="min-w-56">
+                <DropdownMenuLabel>Pilih model AI</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {CHAT_MODELS.map((model) => (
+                  <DropdownMenuItem key={model.id} disabled={model.tier !== "Free"} className="gap-2">
+                    {model.tier === "Free" ? <Check className="size-4 text-primary" /> : <LockKeyhole className="size-4" />}
+                    <span className="flex-1">{model.label}</span>
+                    <span className={model.tier === "Free" ? "model-free-label" : "text-xs text-muted-foreground"}>{model.tier}</span>
+                  </DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Model Premium memerlukan langganan aktif.<br />Aktivasi langganan belum tersedia.</DropdownMenuLabel>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <PromptInputSubmit
               status={status}
               aria-label={

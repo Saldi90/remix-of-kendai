@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FREE_CHAT_MODEL } from "./chat-models";
 import { GraduationCap, BookOpen, Search, Presentation, Layers3, Palette } from "lucide-react";
 export const modules = [
   {
@@ -63,6 +64,7 @@ export const modules = [
   },
 ];
 export const chatSchema = z.object({
+  model: z.string().min(1).max(100).default(FREE_CHAT_MODEL),
   conversationId: z.string().uuid().optional(),
   prompt: z.string().trim().min(1).max(12000),
 });
