@@ -1,4 +1,5 @@
 import { zip, xml, declaration as d } from "./office-package";
+import { getPptTheme, type PptThemeId } from "./agent-templates";
 
 export type SlideDraft = { title:string; bullets:string[] };
 export function extractSlides(markdown:string): SlideDraft[] {
@@ -37,15 +38,20 @@ function box(id:number,x:number,y:number,w:number,h:number,lines:string[],size:n
   const paragraphs=lines.map(text=>'<a:p><a:pPr/><a:r><a:rPr lang="id-ID" sz="'+size+'" b="'+(bold?1:0)+'"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>'+xml(text)+'</a:t></a:r><a:endParaRPr lang="id-ID" sz="'+size+'"/></a:p>').join("");
   return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Text '+id+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paragraphs+'</p:txBody></p:sp>';
 }
-function slideXml(s:SlideDraft,index:number,total:number) {
-  const content=box(2,640000,410000,11000000,950000,[s.title],3000,"F8FAFC",true)+box(3,660000,1520000,10900000,4700000,s.bullets.map(b=>"• "+b),2100,"DCE7F7")+box(4,660000,6350000,9500000,300000,["KendAI  |  Draf akademik — tinjau sumber"],1100,"67E8F9")+box(5,11000000,6350000,650000,300000,[String(index+1)+" / "+total],1100,"67E8F9");
-  return d+'<p:sld'+ns+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="0B1425"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+content+'</p:spTree></p:cSld>'+override+'</p:sld>';
+function solidRect(id:number,x:number,y:number,w:number,h:number,color:string) {
+  return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Accent"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+}
+function slideXml(s:SlideDraft,index:number,total:number,themeId:PptThemeId) {
+  const t=getPptTheme(themeId);
+  const accent=t.layout==="top"?solidRect(6,0,0,12192000,120000,t.accent):t.layout==="stripe"?solidRect(6,240000,380000,95000,950000,t.accent):solidRect(6,640000,1400000,10900000,35000,t.accent);
+  const content=accent+box(2,640000,410000,11000000,950000,[s.title],3000,t.title,true)+box(3,660000,1520000,10900000,4700000,s.bullets.map(b=>"• "+b),2100,t.body)+box(4,660000,6350000,9500000,300000,["KendAI  |  Draf akademik — tinjau sumber"],1100,t.accent)+box(5,11000000,6350000,650000,300000,[String(index+1)+" / "+total],1100,t.accent);
+  return d+'<p:sld'+ns+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="'+t.bg+'"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+content+'</p:spTree></p:cSld>'+override+'</p:sld>';
 }
 const colors=[["dk1","000000"],["lt1","FFFFFF"],["dk2","0B1425"],["lt2","E2E8F0"],["accent1","22D3EE"],["accent2","818CF8"],["accent3","34D399"],["accent4","FBBF24"],["accent5","A78BFA"],["accent6","60A5FA"],["hlink","2563EB"],["folHlink","7C3AED"]];
 const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
 const font=(name:string)=>'<a:'+name+'><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:'+name+'>';
 const theme=d+'<a:theme xmlns:a="'+a+'" name="KendAI"><a:themeElements><a:clrScheme name="KendAI">'+colors.map(([key,val])=>'<a:'+key+'><a:srgbClr val="'+val+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="Arial">'+font("majorFont")+font("minorFont")+'</a:fontScheme><a:fmtScheme name="KendAI"><a:fillStyleLst>'+solid.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[9525,25400,38100].map(w=>'<a:ln w="'+w+'">'+solid+'<a:prstDash val="solid"/></a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+solid.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
-export function buildPowerPoint(slides:SlideDraft[]):Uint8Array<ArrayBuffer> {
+export function buildPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai"):Uint8Array<ArrayBuffer> {
   if(!Array.isArray(slides)||slides.length<1||slides.length>12||slides.some(s=>!s.title.trim()||s.title.length>100||!s.bullets.length||s.bullets.length>5||s.bullets.some(b=>!b.trim()||b.length>140)))throw Error("Struktur slide belum valid.");
   const parts:{name:string;text:string}[]=[];
   const put=(name:string,text:string)=>parts.push({name,text});
@@ -59,11 +65,11 @@ export function buildPowerPoint(slides:SlideDraft[]):Uint8Array<ArrayBuffer> {
   put("ppt/slideLayouts/slideLayout1.xml",d+'<p:sldLayout'+ns+' type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>'+group+'</p:spTree></p:cSld>'+override+'</p:sldLayout>');
   put("ppt/slideLayouts/_rels/slideLayout1.xml.rels",rel([["rId1","slideMaster","../slideMasters/slideMaster1.xml"]]));
   put("ppt/theme/theme1.xml",theme);
-  slides.forEach((s,i)=>{put("ppt/slides/slide"+(i+1)+".xml",slideXml(s,i,slides.length));put("ppt/slides/_rels/slide"+(i+1)+".xml.rels",rel([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));});
+  slides.forEach((s,i)=>{put("ppt/slides/slide"+(i+1)+".xml",slideXml(s,i,slides.length,themeId));put("ppt/slides/_rels/slide"+(i+1)+".xml.rels",rel([["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]]));});
   return zip(parts);
 }
-export function downloadPowerPoint(slides:SlideDraft[]) {
-  const bytes=buildPowerPoint(slides);
+export function downloadPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai") {
+  const bytes=buildPowerPoint(slides,themeId);
   const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
   const link=document.createElement("a");link.href=url;link.download="kendai-presentasi.pptx";
   try { link.click(); } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}

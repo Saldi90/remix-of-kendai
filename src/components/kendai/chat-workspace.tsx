@@ -27,6 +27,8 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuIte
 import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
 import { downloadWordDocument } from "@/lib/word-export";
 import { extractSlides, downloadPowerPoint } from "@/lib/powerpoint-export";
+import type { PptThemeId } from "@/lib/agent-templates";
+import { AgentTemplateGallery } from "./agent-template-gallery";
 import { AGENT_STAGES, type AgentStage } from "@/lib/research-agent";
 import { AGENT_MODES, AGENTS, resolveAgent, taskMessage, type AgentMode, type Specialist } from "@/lib/agent-orchestrator";
 import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES, documentMime, validChatDocument, documentMessage, type ChatDocument } from "@/lib/chat-documents";
@@ -78,6 +80,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
   const [auth, setAuth] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [agentMode, setAgentMode] = useState<AgentMode>(initialMode);
+  const [pptTheme, setPptTheme] = useState<PptThemeId>("kendai");
   const [activeAgent, setActiveAgent] = useState<Specialist | null>(null);
   const [agentPlan, setAgentPlan] = useState<string[]>([]);
   const [planFallback, setPlanFallback] = useState(false);
@@ -264,6 +267,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
       setDocument(pending.document);
       setAgentMode(pending.agentMode ?? (pending.agentTopic ? "research" : "chat"));
       setAgentTopic(pending.agentTopic ?? "");
+      setPptTheme(pending.pptTheme ?? "kendai");
       void send(pending.text, id, pending.document, pending.agentTopic, pending.agentMode ?? (pending.agentTopic ? "research" : "chat"));
     }
   }, [id, user, conversation]);
@@ -291,7 +295,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
     try {
       setStatus("submitted");
       const created = await create({ data: { prompt: text } });
-      stagePrompt(user.id, created.id, text, document, topic, agentMode);
+      stagePrompt(user.id, created.id, text, document, topic, agentMode, pptTheme);
       await navigate({ to: "/chat/$id", params: { id: created.id } });
     } catch {
       setStatus("ready");
@@ -300,6 +304,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
     }
   }
   const active = !!id;
+  const galleryAgent = agentMode === "chat" ? "chat" : agentMode === "auto" ? (prompt.trim() ? suggestedAgent : activeAgent) : suggestedAgent;
   const name = account?.profile.full_name?.split(" ")[0];
   return (
     <main className="workspace">
@@ -369,7 +374,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                       catch { toast.error("Dokumen belum dapat dibuat."); }
                     }}><FileText className="size-3" /></MessageAction>
                     {extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")).length > 0 && <MessageAction tooltip="Unduh presentasi PowerPoint (.pptx)" onClick={() => {
-                      try { downloadPowerPoint(extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join(""))); }
+                      try { downloadPowerPoint(extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")), pptTheme); }
                       catch { toast.error("Presentasi belum dapat dibuat."); }
                     }}><Presentation className="size-3" /></MessageAction>}
                     </div>
@@ -527,6 +532,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
       <p className="composer-note">
         KendAI dapat membuat kesalahan. Selalu tinjau informasi dan referensi akademik.
       </p>
+      {galleryAgent && <AgentTemplateGallery agent={galleryAgent} theme={pptTheme} onTheme={setPptTheme} disabled={working || documentBusy} onStarter={starter => { setPrompt(previous => previous.trim() ? (previous + "\n\n" + starter).slice(0,12000) : starter); textarea.current?.focus(); }} />}
       {!active && (
         <>
           <div className="prompt-chips">

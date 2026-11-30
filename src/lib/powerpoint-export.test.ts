@@ -14,3 +14,5 @@ describe("editable PowerPoint export",()=>{
   });
   it("rejects empty or oversized decks",()=>{expect(()=>buildPowerPoint([])).toThrow();expect(()=>buildPowerPoint(Array.from({length:13},()=>({title:"test",bullets:["test"]})))).toThrow();});
 });
+
+it("exports selected theme colors in native slide XML",()=>{const deck=[{title:"Test",bullets:["Content"]}];const light=new TextDecoder().decode(buildPowerPoint(deck,"academic"));const violet=new TextDecoder().decode(buildPowerPoint(deck,"creative"));expect(light).toContain('val="172B4D"');expect(violet).toContain('val="312E81"');expect(light).not.toEqual(violet);});

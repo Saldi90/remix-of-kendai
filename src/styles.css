@@ -1070,3 +1070,24 @@
 .sidebar-credit-chip:hover { border-color: var(--primary); }
 .sidebar-credit-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sidebar-credit-unit { font-size: 9px; font-weight: 400; color: var(--muted-foreground); }
+
+.agent-template-gallery { margin: 24px auto; }
+.agent-template-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; }
+.agent-template-card { min-width:0; display:flex; flex-direction:column; gap:6px; text-align:left; border:1px solid var(--border); border-radius:9px; padding:9px; background:var(--gradient-panel); color:var(--foreground); cursor:pointer; }
+.agent-template-card:hover,.agent-template-card[aria-pressed="true"] { border-color:var(--primary); }
+.agent-template-card:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+.agent-template-card:disabled { opacity:.6; cursor:not-allowed; }
+.agent-template-name { display:flex; align-items:center; gap:5px; font-size:11px; font-weight:600; }
+.agent-template-desc { font-size:10px; color:var(--muted-foreground); line-height:1.5; }
+.ppt-template-preview { position:relative; aspect-ratio:16/9; width:100%; border:1px solid; border-radius:5px; padding:12% 10% 5%; overflow:hidden; }
+.ppt-template-accent { position:absolute; left:5%; top:10%; height:27%; width:2%; }
+.ppt-template-preview[data-layout="top"] .ppt-template-accent { inset:0 0 auto; width:100%; height:4%; }
+.ppt-template-preview[data-layout="line"] .ppt-template-accent { left:10%; top:38%; width:80%; height:1px; }
+.ppt-template-title { font-size:clamp(8px,1.2vw,12px); font-weight:700; line-height:1.2; }
+.ppt-template-lines { display:grid; gap:4px; margin-top:12%; }
+.ppt-template-lines i { height:3px; width:80%; border-radius:2px; opacity:.65; }
+.ppt-template-lines i:nth-child(2) { width:68%; }.ppt-template-lines i:nth-child(3) { width:76%; }
+.ppt-template-footer { position:absolute; bottom:5%; left:10%; font-size:6px; font-weight:700; }
+.doc-template-preview { width:100%; border:1px solid var(--border); background:var(--background); border-radius:5px; display:grid; gap:5px; padding:12px; min-height:100px; }
+.doc-template-preview strong { font-size:10px; }.doc-template-preview span { font-size:9px; color:var(--muted-foreground); border-bottom:1px solid var(--border); }
+@media(max-width:500px){.agent-template-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.agent-template-card{padding:7px;}}
