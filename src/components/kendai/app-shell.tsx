@@ -108,7 +108,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu />
             </IconButton>
             <Link to="/" className="flex items-center gap-2 no-underline text-foreground">
-              <span className="brand-name brand-gradient">KendAI</span>
+              <span className="brand-name">
+                Kend<span>AI</span>
+              </span>
             </Link>
             <span className="header-divider" />
             <DropdownMenu>
