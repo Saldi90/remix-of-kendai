@@ -432,7 +432,7 @@ function ChatWorkspaceView({ id }: { id?: string }) {
                   GPT-4o <span className="model-free-label">Free</span><ChevronDown className="size-3" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" side="top" className="min-w-56">
+              <DropdownMenuContent align="end" side="bottom" sideOffset={8} avoidCollisions={false} className="min-w-56 max-h-[min(320px,45vh)] overflow-y-auto">
                 <DropdownMenuLabel>Pilih model AI</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {CHAT_MODELS.map((model) => (
