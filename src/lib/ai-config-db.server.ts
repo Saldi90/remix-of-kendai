@@ -43,24 +43,31 @@ export async function providerSetupStatus(){
  try{await encryptionKey();}catch{return {ready:false,allowedUrls,reason:"Secret enkripsi belum tersedia atau bukan Base64 32 byte."};}
  if(!allowedUrls.length)return {ready:false,allowedUrls,reason:"Belum ada Base URL yang disetujui owner di KENDAI_AI_ALLOWED_BASE_URLS."};
  const [settings,providers,credentials]=await Promise.all([db.from("kendai_ai_settings").select("id").limit(1),db.from("kendai_ai_providers").select("id").limit(1),db.from("kendai_ai_credentials").select("provider_id").limit(1)]);
- if(settings.error||providers.error||credentials.error)return {ready:false,allowedUrls,reason:"Tabel settings, providers atau credentials Supabase belum siap."};
+ const failed=settings.error??providers.error??credentials.error;
+ if(failed)return {ready:false,allowedUrls,reason:configDbError(failed.code,"Periksa tabel AI")};
  return {ready:true,allowedUrls,reason:null};
+}
+function configDbError(code:string|undefined,operation:string){
+ const safe=code&&/^[A-Z0-9]{5,10}$/.test(code)?code:"UNKNOWN";
+ const messages:Record<string,string>={PGRST202:"RPC belum ditemukan. Periksa tahap SQL konfigurasi AI.",PGRST205:"Tabel belum ditemukan pada Data API Supabase.","42P01":"Tabel belum tersedia.","42883":"Fungsi RPC belum tersedia.","42501":"Izin database ditolak. Periksa server secret dan GRANT service_role.","23505":"Data sudah ada atau slot provider terpakai.","23514":"Data tidak memenuhi constraint database.","23503":"Referensi akun atau provider tidak ditemukan.","P0001":"Konfigurasi berubah atau transaksi ditolak. Muat ulang.",PGRST301:"Server secret Supabase tidak valid.",PGRST302:"Autentikasi server Supabase ditolak."};
+ return operation+": "+(messages[safe]??"Database menolak permintaan.")+" ("+safe+")";
 }
 export async function readDatabaseConfig(){
  const r=await db.from("kendai_ai_settings").select("revision,config,instructions,updated_at").eq("id","global").maybeSingle();
- if(r.error)throw Error("Tabel konfigurasi AI belum tersedia.");
+ if(r.error)throw Error(configDbError(r.error.code,"Baca konfigurasi"));
  if(!r.data)return null;
  const config=aiConfigSchema.parse({...r.data.config as object,instructions:r.data.instructions});
  return {revision:r.data.revision,updatedAt:r.data.updated_at,config};
 }
 export async function storeDatabaseConfig(actor:string,expected:string|null,config:AIConfig,revision:string,updatedAt:string){
  const result=await db.rpc("kendai_save_ai_settings",{p_expected:expected,p_revision:revision,p_config:JSON.parse(JSON.stringify({...config,instructions:undefined})) as Json,p_instructions:config.instructions,p_actor:actor});
- if(result.error||result.data!==revision)throw Error("Konfigurasi belum tersimpan atau sudah diubah pengelola lain. Muat ulang.");
+ if(result.error)throw Error(configDbError(result.error.code,"Simpan konfigurasi"));
+ if(result.data!==revision)throw Error("RPC mengembalikan hasil yang tidak sesuai. Muat ulang sebelum mencoba lagi.");
 }
 export async function databaseProviders():Promise<ApprovedProvider[]>{
  if(!databaseConfigEnabled())return [];
  const r=await db.from("kendai_ai_providers").select("id,label,base_url,protocol,approved_models,free_models").limit(5);
- if(r.error)throw Error("Tabel provider belum tersedia.");
+ if(r.error)throw Error(configDbError(r.error.code,"Baca provider"));
  return (r.data??[]).flatMap(row=>{
   try{const id=providerId.exclude(["openai"]).parse(row.id),baseUrl=trustedProviderBase(row.base_url),protocol=protocolId.parse(row.protocol);
   const approved=Array.from(new Set(z.array(discoveredModelId).max(300).parse(row.approved_models))),free=z.array(discoveredModelId).max(300).parse(row.free_models).filter(m=>approved.includes(m));
@@ -81,6 +88,6 @@ export async function addDatabaseProvider(actor:string,input:ProviderInput){
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:aad(input.id,base)},await encryptionKey(),new TextEncoder().encode(input.apiKey.trim()));
  const result=await db.rpc("kendai_register_provider",{p_id:input.id,p_label:input.label,p_base_url:base,p_protocol:input.protocol,p_approved_models:approved,p_free_models:free,p_ciphertext:bytesToBase64(new Uint8Array(ciphertext)),p_iv:bytesToBase64(iv),p_actor:actor});
- if(result.error)throw Error("Provider belum dapat disimpan. Periksa slot, URL, dan skema Supabase.");
+ if(result.error)throw Error(configDbError(result.error.code,"Simpan provider"));
  return {ok:true as const,auditComplete:true};
 }

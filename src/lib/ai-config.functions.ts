@@ -15,7 +15,7 @@ export const getAIConfiguration=createServerFn({method:"GET"}).middleware([requi
 });
 export const saveAIConfiguration=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({expected:z.string().uuid().nullable(),config:aiConfigSchema})).handler(async({context,data})=>{
  await verify(context.supabase,context.userId,data);
- const {writeAIConfiguration,readAIConfigurationForEditor}=await import("./ai-config.server");const saved=await writeAIConfiguration(context.userId,data.expected,data.config);const fresh=await readAIConfigurationForEditor();if(fresh.revision!==saved.revision||fresh.loadWarning)throw Error("Konfigurasi telah tersimpan, tetapi verifikasi ulang gagal. Muat ulang.");return {...fresh,auditComplete:saved.auditComplete};
+ const {writeAIConfiguration,readAIConfigurationForEditor}=await import("./ai-config.server");const saved=await writeAIConfiguration(context.userId,data.expected,data.config);const fresh=await readAIConfigurationForEditor();if(fresh.revision!==saved.revision||!fresh.editable)throw Error("Konfigurasi telah tersimpan, tetapi verifikasi ulang gagal. Muat ulang.");return {...fresh,auditComplete:saved.auditComplete};
 });
 
 export const fetchProviderModels=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({provider:providerId})).handler(async({context,data})=>{
@@ -30,4 +30,13 @@ export const createAIProvider=createServerFn({method:"POST"}).middleware([requir
  await verify(context.supabase,context.userId,data);
  const {registerProvider}=await import("./ai-config.server");
  return registerProvider(context.userId,data.provider);
+});
+
+export const saveSystemPrompt=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({expected:z.string().uuid().nullable(),instructions:z.string().trim().min(1).max(8000)})).handler(async({context,data})=>{
+ await verify(context.supabase,context.userId,data);
+ const {writeSystemPrompt,readAIConfigurationForEditor}=await import("./ai-config.server");
+ const revision=await writeSystemPrompt(context.userId,data.expected,data.instructions);
+ const fresh=await readAIConfigurationForEditor();
+ if(fresh.revision!==revision||!fresh.editable)throw Error("Prompt tersimpan, tetapi belum dapat dibaca ulang. Muat ulang.");
+ return {...fresh,auditComplete:true as const};
 });

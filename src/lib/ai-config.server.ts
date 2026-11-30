@@ -55,12 +55,27 @@ export async function readAIConfiguration(){
 // Management-only read. A broken configuration store never becomes a runtime fallback.
 export async function readAIConfigurationForEditor(){
  const setup=await providerSetupStatus().catch(()=>({ready:false,allowedUrls:[] as string[],reason:"Status database atau enkripsi belum dapat diperiksa."}));
- try{const current=await readAIConfiguration();return {...current,canAddProvider:setup.ready,setup,loadWarning:null as string|null};}
- catch{
-  let providers:ApprovedProvider[]=[];
-  try{providers=environmentProviders();}catch{}
-  return {config:DEFAULT_AI_CONFIG,revision:null,updatedAt:null,providers,editable:false,store:"default" as const,canAddProvider:false,setup:{...setup,ready:false},loadWarning:"Konfigurasi aktif tidak dapat dibaca. Form hanya untuk menyiapkan input; penyimpanan diblokir sampai koneksi diperbaiki."};
+ let providers:ApprovedProvider[]=[];let providerWarning:string|null=null;
+ try{providers=await approvedProviders();}catch{providerWarning="Daftar provider belum dapat dibaca. System Prompt dapat disimpan jika tabel settings tersedia.";try{providers=environmentProviders();}catch{}}
+ try{
+  const record=enabled()?await readDatabaseConfig():null;
+  const config=validateApprovedConfig(record?.config??DEFAULT_AI_CONFIG,providers,false);
+  return {config,revision:record?.revision??null,updatedAt:record?.updatedAt??null,providers,editable:enabled(),store:enabled()?"database" as const:"default" as const,canAddProvider:setup.ready&&!providerWarning,setup,loadWarning:providerWarning};
+ }catch(e){
+  const reason=e instanceof Error&&/^(Baca konfigurasi:|Server secret |Endpoint Supabase )/.test(e.message)?e.message:"Konfigurasi database belum dapat dibaca.";
+  return {config:DEFAULT_AI_CONFIG,revision:null,updatedAt:null,providers,editable:false,store:"default" as const,canAddProvider:false,setup:{...setup,ready:false,reason:setup.reason??reason},loadWarning:reason};
  }
+}
+export async function writeSystemPrompt(actor:string,expected:string|null,instructions:string){
+ if(!enabled())throw Error("Penyimpanan konfigurasi AI dinonaktifkan pada server.");
+ const current=await readDatabaseConfig();
+ if((current?.revision??null)!==expected)throw Error("Konfigurasi berubah. Muat ulang sebelum menyimpan.");
+ const config=aiConfigSchema.parse({...(current?.config??DEFAULT_AI_CONFIG),instructions});
+ const revision=crypto.randomUUID(),updatedAt=new Date().toISOString();
+ await storeDatabaseConfig(actor,expected,config,revision,updatedAt);
+ const record=await readDatabaseConfig();
+ if(record?.revision!==revision||record.config.instructions!==config.instructions)throw Error("Verifikasi penyimpanan gagal. Muat ulang.");
+ return revision;
 }
 export type AITransport={apiKey:string;endpoint:string;model:string;protocol:"responses"|"chat_completions";documents:boolean};
 export async function runtimeAI(selection="gpt-4o"){
@@ -86,7 +101,7 @@ export async function writeAIConfiguration(actor:string,expected:string|null,raw
  const {instructions:newPrompt,...newRest}=raw;
  const promptOnly=JSON.stringify(oldRest)===JSON.stringify(newRest);
  const config=validateApprovedConfig(raw,current.providers,!promptOnly);
- if(!promptOnly&&!publicModelChoices(config,current.providers).some(m=>m.available))throw Error("Aktifkan minimal satu model Free dengan API key yang tersedia.");
+ // Inactive configuration can be staged without a working key; runtime still verifies all active routes.
  const revision=crypto.randomUUID(),updatedAt=new Date().toISOString(),body=JSON.stringify({revision,updatedAt,config});
  if(new TextEncoder().encode(body).length>MAX_BYTES)throw Error("Konfigurasi terlalu besar.");
  await storeDatabaseConfig(actor,expected,config,revision,updatedAt);
