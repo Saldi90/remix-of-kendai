@@ -29,7 +29,7 @@ export const getDeveloperOverview=createServerFn({method:"GET"})
   return {
    allowed:true as const,roles,checkedAt:now,dayStart:start,resetAt,usage,
    configuration:{
-    database:present("SUPABASE_URL")&&present("SUPABASE_PUBLISHABLE_KEY")&&present("SUPABASE_SERVICE_ROLE_KEY"),
+    database:present("SUPABASE_SERVICE_ROLE_KEY"),
     chat:present("OPENAI_API_KEY"),
     chatPaused:process.env["KENDAI_CHAT_PAUSED"]==="true",
     openAlex:present("OPENALEX_API_KEY"),

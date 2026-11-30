@@ -15,7 +15,7 @@ export const getAIConfiguration=createServerFn({method:"GET"}).middleware([requi
 });
 export const saveAIConfiguration=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({expected:z.string().uuid().nullable(),config:aiConfigSchema})).handler(async({context,data})=>{
  await verify(context.supabase,context.userId,data);
- const {writeAIConfiguration,readAIConfigurationForEditor}=await import("./ai-config.server");const saved=await writeAIConfiguration(context.userId,data.expected,data.config);const fresh=await readAIConfigurationForEditor();return {...fresh,auditComplete:saved.auditComplete};
+ const {writeAIConfiguration,readAIConfigurationForEditor}=await import("./ai-config.server");const saved=await writeAIConfiguration(context.userId,data.expected,data.config);const fresh=await readAIConfigurationForEditor();if(fresh.revision!==saved.revision||fresh.loadWarning)throw Error("Konfigurasi telah tersimpan, tetapi verifikasi ulang gagal. Muat ulang.");return {...fresh,auditComplete:saved.auditComplete};
 });
 
 export const fetchProviderModels=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({provider:providerId})).handler(async({context,data})=>{

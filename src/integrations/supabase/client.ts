@@ -3,8 +3,8 @@ import {createClient} from "@supabase/supabase-js";
 import type {Database} from "./types";
 import {requireProjectUrl,requirePublishableKey,supabaseFetch} from "./project";
 function createBrowserClient(){
- const url=requireProjectUrl(import.meta.env.VITE_SUPABASE_URL);
- const key=requirePublishableKey(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
+ const url=requireProjectUrl(import.meta.env["VITE_SUPABASE_URL"]);
+ const key=requirePublishableKey(import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]);
  const browser=typeof window!=="undefined";
  return createClient<Database>(url,key,{auth:{persistSession:browser,autoRefreshToken:browser,detectSessionInUrl:browser,flowType:"pkce"},global:{fetch:supabaseFetch(url,key)}});
 }

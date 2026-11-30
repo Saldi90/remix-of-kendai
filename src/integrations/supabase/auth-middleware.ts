@@ -6,6 +6,6 @@ export const requireSupabaseAuth=createMiddleware({type:"function"}).server(asyn
  const {userSupabase}=await import("./client.server");
  const supabase=userSupabase(token);
  const {data,error}=await supabase.auth.getClaims(token);
- if(error||!data?.claims?.sub||data.claims.is_anonymous===true)throw Error("Unauthorized: Invalid session");
+ if(error||!data?.claims?.sub||data.claims["is_anonymous"]===true)throw Error("Unauthorized: Invalid session");
  return next({context:{supabase,userId:data.claims.sub,claims:data.claims,token}});
 });
