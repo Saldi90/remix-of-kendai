@@ -1,7 +1,7 @@
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {z} from "zod";
 import {DEFAULT_AI_CONFIG,OPENAI_BASE,modelId,discoveredModelId,protocolId,parseModelCatalog,publicModelChoices,validatedBase,validateApprovedConfig,aiConfigSchema,type ApprovedProvider,type AIConfig} from "./ai-config";
-import {databaseConfigEnabled,readDatabaseConfig,storeDatabaseConfig,databaseProviders,getDatabaseProviderKey,addDatabaseProvider} from "./ai-config-db.server";
+import {databaseConfigEnabled,readDatabaseConfig,storeDatabaseConfig,databaseProviders,getDatabaseProviderKey,addDatabaseProvider,providerSetupStatus} from "./ai-config-db.server";
 import type {ProviderInput} from "./ai-config";
 const BUCKET="kendai-system-config",KEY="ai.json",MAX_BYTES=40000;
 const enabled=()=>process.env["KENDAI_AI_CONFIG_ENABLED"]==="true";
@@ -60,6 +60,16 @@ export async function readAIConfiguration(){
  if(result.error||!result.data||result.data.size>MAX_BYTES)throw Error("Konfigurasi AI belum dapat dimuat.");
  const row=recordSchema.parse(JSON.parse(await result.data.text()));
  return {...fallback,...row,config:validateApprovedConfig(row.config,providers,false)};
+}
+// Management-only read. A broken configuration store never becomes a runtime fallback.
+export async function readAIConfigurationForEditor(){
+ const setup=await providerSetupStatus().catch(()=>({ready:false,allowedUrls:[] as string[],reason:"Status database atau enkripsi belum dapat diperiksa."}));
+ try{const current=await readAIConfiguration();return {...current,canAddProvider:setup.ready,setup,loadWarning:null as string|null};}
+ catch{
+  let providers:ApprovedProvider[]=[];
+  try{providers=environmentProviders();}catch{}
+  return {config:DEFAULT_AI_CONFIG,revision:null,updatedAt:null,providers,editable:false,store:"default" as const,canAddProvider:false,setup:{...setup,ready:false},loadWarning:"Konfigurasi aktif tidak dapat dibaca. Form hanya untuk menyiapkan input; penyimpanan diblokir sampai koneksi diperbaiki."};
+ }
 }
 export type AITransport={apiKey:string;endpoint:string;model:string;protocol:"responses"|"chat_completions";documents:boolean};
 export async function runtimeAI(selection="gpt-4o"){

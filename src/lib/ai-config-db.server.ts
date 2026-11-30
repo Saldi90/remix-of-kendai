@@ -25,6 +25,17 @@ export function trustedProviderBase(raw:string){
  if(!allow.includes(base))throw Error("Base URL belum masuk daftar HTTPS yang disetujui owner.");
  return base;
 }
+export async function providerSetupStatus(){
+ const allowed=(process.env["KENDAI_AI_ALLOWED_BASE_URLS"]??"").split(",").map(v=>v.trim()).filter(Boolean);
+ let allowedUrls:string[]=[];
+ try{allowedUrls=[...new Set(allowed.map(validatedBase))];}catch{return {ready:false,allowedUrls,reason:"Daftar Base URL server tidak valid."};}
+ if(!databaseConfigEnabled())return {ready:false,allowedUrls,reason:"Mode database belum aktif. Atur KENDAI_AI_CONFIG_ENABLED=true dan KENDAI_AI_CONFIG_STORE=database setelah tabel dibuat."};
+ try{await encryptionKey();}catch{return {ready:false,allowedUrls,reason:"Secret enkripsi belum tersedia atau bukan Base64 32 byte."};}
+ if(!allowedUrls.length)return {ready:false,allowedUrls,reason:"Belum ada Base URL yang disetujui owner di KENDAI_AI_ALLOWED_BASE_URLS."};
+ const [settings,providers]=await Promise.all([db.from("kendai_ai_settings").select("id").limit(1),db.from("kendai_ai_providers").select("id").limit(1)]);
+ if(settings.error||providers.error)return {ready:false,allowedUrls,reason:"Tabel kendai_ai_settings atau kendai_ai_providers belum dapat dibaca."};
+ return {ready:true,allowedUrls,reason:null};
+}
 export async function readDatabaseConfig(){
  const r=await db.from("kendai_ai_settings").select("revision,config,instructions,updated_at").eq("id","global").maybeSingle();
  if(r.error)throw Error("Tabel konfigurasi AI belum tersedia.");

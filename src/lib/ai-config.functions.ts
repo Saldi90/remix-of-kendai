@@ -11,11 +11,11 @@ async function verify(db:SupabaseClient<Database>,actual:string,data:z.infer<typ
 }
 export const getAIConfiguration=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator(access).handler(async({context,data})=>{
  await verify(context.supabase,context.userId,data);
- const {readAIConfiguration}=await import("./ai-config.server");return readAIConfiguration();
+ const {readAIConfigurationForEditor}=await import("./ai-config.server");return readAIConfigurationForEditor();
 });
 export const saveAIConfiguration=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({expected:z.string().uuid().nullable(),config:aiConfigSchema})).handler(async({context,data})=>{
  await verify(context.supabase,context.userId,data);
- const {writeAIConfiguration}=await import("./ai-config.server");return writeAIConfiguration(context.userId,data.expected,data.config);
+ const {writeAIConfiguration,readAIConfigurationForEditor}=await import("./ai-config.server");const saved=await writeAIConfiguration(context.userId,data.expected,data.config);const fresh=await readAIConfigurationForEditor();return {...fresh,auditComplete:saved.auditComplete};
 });
 
 export const fetchProviderModels=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({provider:providerId})).handler(async({context,data})=>{
