@@ -35,7 +35,7 @@ function Modules() {
       </label>
       <ModuleGrid filter={filter} />
       <p className="composer-note mt-7">
-        Research Agent menyediakan metadata Crossref dan OpenAlex (API key diperlukan untuk OpenAlex). Agent draf dan presentasi menggunakan GPT-4o sesuai kuota. Agent Coming Soon belum dapat menjalankan tugas khusus.
+        Research Agent menyediakan metadata Crossref dan OpenAlex (API key diperlukan untuk OpenAlex). Data Agent menghitung statistik CSV secara lokal. Agent draf dan presentasi menggunakan GPT-4o sesuai kuota. Agent Coming Soon belum dapat menjalankan tugas khusus.
       </p>
     </main>
   );

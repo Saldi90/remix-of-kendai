@@ -72,7 +72,7 @@ export function availableAgent(id: string): Specialist | undefined {
   return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" ? id : undefined;
 }
 export function agentCardStatus(id: string): string {
-  return id === "research" ? "RISET" : id === "slides" ? "PPTX" : availableAgent(id) ? "DRAF" : "COMING SOON";
+  return id === "data" ? "ANALISIS" : id === "research" ? "RISET" : id === "slides" ? "PPTX" : availableAgent(id) ? "DRAF" : "COMING SOON";
 }
 export const chatSchema = z.object({
   model: z.string().min(1).max(100).default(FREE_CHAT_MODEL),

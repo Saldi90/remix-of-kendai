@@ -3,6 +3,7 @@ import { ArrowLeft, Bot, MessageSquare } from "lucide-react";
 import { modules, metadata, availableAgent, agentCardStatus } from "@/lib/kendai";
 import { Button } from "@/components/ui/button";
 import { ResearchWorkspace } from "@/components/kendai/research-workspace";
+import { DataWorkspace } from "@/components/kendai/data-workspace";
 export const Route = createFileRoute("/modules/$module")({
   head: ({ params }) => {
     const m = modules.find(m => m.id === params.module);
@@ -21,7 +22,7 @@ function Module() {
         <span className="welcome-eyebrow">{m ? agentCardStatus(m.id) : "KendAI Agent Store"}</span>
         <h1>{m?.name ?? "Agent tidak ditemukan"}</h1><p>{m?.subtitle ?? "Silakan pilih agent di AI Agent Store."}</p><p>{m?.description}</p>
       </section>
-      {agent ? (
+      {module === "data" ? <DataWorkspace /> : agent ? (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-6">
             <Button asChild><Link to="/" search={{ agent }}><Bot className="size-4" /> Buka agent</Link></Button>

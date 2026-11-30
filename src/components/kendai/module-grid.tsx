@@ -9,7 +9,7 @@ export function ModuleGrid({ filter = "" }: { filter?: string }) {
       {items.map(m => {
         const agent = availableAgent(m.id);
         return (
-          <article className="module-tile agent-tile" data-tone={m.tone} data-available={!!agent} key={m.id}>
+          <article className="module-tile agent-tile" data-tone={m.tone} data-available={!!agent || m.id === "data"} key={m.id}>
             <div className="module-top">
               <span className="module-icon"><m.icon className="size-4" /></span>
               <div className="flex items-center gap-1">
@@ -18,7 +18,7 @@ export function ModuleGrid({ filter = "" }: { filter?: string }) {
               </div>
             </div>
             <h3>{m.name}</h3><p>{m.description}</p>
-            <span className="agent-card-action">{agent ? m.id === "research" ? "Buka riset" : "Buka agent" : "Lihat rencana"}</span>
+            <span className="agent-card-action">{m.id === "data" ? "Buka analisis" : agent ? m.id === "research" ? "Buka riset" : "Buka agent" : "Lihat rencana"}</span>
             <ArrowUpRight className="module-arrow size-4" aria-hidden="true" />
             {agent && m.id !== "research" ? (
               <Link to="/" search={{ agent }} className="module-link" aria-label={`Buka ${m.name}`} />
