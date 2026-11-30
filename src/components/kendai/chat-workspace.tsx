@@ -432,18 +432,18 @@ function ChatWorkspaceView({ id }: { id?: string }) {
                   GPT-4o <span className="model-free-label">Free</span><ChevronDown className="size-3" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" side="bottom" sideOffset={8} avoidCollisions={false} className="min-w-56 max-h-[min(320px,45vh)] overflow-y-auto">
-                <DropdownMenuLabel>Pilih model AI</DropdownMenuLabel>
+              <DropdownMenuContent align="end" side="bottom" sideOffset={8} avoidCollisions={false} className="composer-model-menu min-w-52 max-h-[min(320px,45vh)] overflow-y-auto">
+                <DropdownMenuLabel className="text-[11px]">Pilih model AI</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {CHAT_MODELS.map((model) => (
-                  <DropdownMenuItem key={model.id} disabled={model.tier !== "Free"} className="gap-2">
-                    {model.tier === "Free" ? <Check className="size-4 text-primary" /> : <LockKeyhole className="size-4" />}
+                  <DropdownMenuItem key={model.id} disabled={model.tier !== "Free"} className="gap-2 text-[11px]">
+                    {model.tier === "Free" ? <Check className="size-3 text-primary" /> : <LockKeyhole className="size-3" />}
                     <span className="flex-1">{model.label}</span>
-                    <span className={model.tier === "Free" ? "model-free-label" : "text-xs text-muted-foreground"}>{model.tier}</span>
+                    <span className={model.tier === "Free" ? "model-free-label" : "text-[10px] text-muted-foreground"}>{model.tier}</span>
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Model Premium memerlukan langganan aktif.<br />Aktivasi langganan belum tersedia.</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[10px] font-normal text-muted-foreground">Model Premium memerlukan langganan aktif.<br />Aktivasi langganan belum tersedia.</DropdownMenuLabel>
               </DropdownMenuContent>
             </DropdownMenu>
             <PromptInputSubmit

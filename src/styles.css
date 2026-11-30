@@ -992,7 +992,7 @@
   height: 30px;
   gap: 5px;
   padding-inline: 8px;
-  font-size: 11px;
+  font-size: 10px;
   background: var(--secondary);
 }
 .model-free-label {
@@ -1038,3 +1038,6 @@
   background: var(--secondary);
   font-size: 12px;
 }
+
+.composer-model-trigger .model-free-label,
+.composer-model-menu .model-free-label { font-size: 9px; }
