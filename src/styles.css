@@ -227,6 +227,79 @@
   background-clip: text;
   color: transparent;
 }
+/* A subtle light sweep, scoped to the welcome heading only. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .welcome h1 {
+    --welcome-light: #a5f3fc;
+    background-image: linear-gradient(
+      105deg,
+      var(--foreground) 0%,
+      var(--foreground) 37%,
+      var(--welcome-light) 50%,
+      var(--foreground) 63%,
+      var(--foreground) 100%
+    );
+    background-size: 250% 100%;
+    background-position: 100% 50%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: kendai-welcome-light 5s ease-in-out infinite;
+  }
+  .welcome h1 .brand-gradient {
+    background-image: linear-gradient(
+      105deg,
+      var(--primary) 0%,
+      var(--blue) 28%,
+      var(--violet) 40%,
+      var(--welcome-light) 50%,
+      var(--primary) 60%,
+      var(--blue) 72%,
+      var(--violet) 100%
+    );
+    background-size: 250% 100%;
+    background-position: 100% 50%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: kendai-welcome-light 5s ease-in-out infinite;
+  }
+  :root[data-theme="light"] .welcome h1 {
+    --welcome-light: #2563eb;
+  }
+  :root[data-animation="Ultra"] .welcome h1,
+  :root[data-animation="Ultra"] .welcome h1 .brand-gradient {
+    animation-duration: 3.5s;
+  }
+  :root[data-animation="Lite"] .welcome h1,
+  :root[data-animation="Static"] .welcome h1 {
+    background-image: none;
+    color: var(--foreground);
+    animation: none;
+  }
+  :root[data-animation="Lite"] .welcome h1 .brand-gradient,
+  :root[data-animation="Static"] .welcome h1 .brand-gradient {
+    background-image: var(--gradient-brand);
+    background-size: 100% 100%;
+    animation: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .welcome h1 {
+      background-image: none;
+      color: var(--foreground);
+      animation: none;
+    }
+    .welcome h1 .brand-gradient {
+      background-image: var(--gradient-brand);
+      background-size: 100% 100%;
+      animation: none;
+    }
+  }
+}
+@keyframes kendai-welcome-light {
+  0%, 15% { background-position: 100% 50%; }
+  75%, 100% { background-position: 0% 50%; }
+}
+
 .welcome p {
   color: var(--muted-foreground);
   font-size: 13px;
