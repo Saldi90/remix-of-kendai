@@ -1,5 +1,6 @@
 import { describe,it,expect } from "vitest";
 import { extractSlides,buildPowerPoint } from "./powerpoint-export";
+import { parseChartRows } from "./slide-visuals";
 describe("editable PowerPoint export",()=>{
   const markdown="## Storyboard slide\n### Slide 1: A & B\n- Isi pertama\n- Isi kedua\n### Slide 2: Kesimpulan\n- Tinjau bukti\n## Catatan penyaji\n- Bukan konten slide";
   it("extracts only structured storyboard content",()=>{
@@ -16,3 +17,12 @@ describe("editable PowerPoint export",()=>{
 });
 
 it("exports selected theme colors in native slide XML",()=>{const deck=[{title:"Test",bullets:["Content"]}];const light=new TextDecoder().decode(buildPowerPoint(deck,"academic"));const violet=new TextDecoder().decode(buildPowerPoint(deck,"creative"));expect(light).toContain('val="172B4D"');expect(violet).toContain('val="312E81"');expect(light).not.toEqual(violet);});
+
+it("accepts only explicit numeric values and renders editable bars with source",()=>{
+  const rows=parseChartRows("A;10\nB;20,5");
+  expect(rows[1].value).toBe(20.5);
+  expect(()=>parseChartRows("A;-1\nB;2")).toThrow();
+  const text=new TextDecoder().decode(buildPowerPoint([{title:"Data",bullets:["Review"]}],"academic",{0:{kind:"chart",rows,source:"Data pengguna 2026",unit:"orang"}}));
+  expect(text).toContain("Data pengguna 2026");expect(text).toContain("20.5");expect(text).toContain('name="Accent"');
+});
+it("rejects unsourced charts",()=>{expect(()=>buildPowerPoint([{title:"Data",bullets:["Review"]}],"kendai",{0:{kind:"chart",rows:[{label:"A",value:1},{label:"B",value:2}],source:"",unit:""}})).toThrow();});

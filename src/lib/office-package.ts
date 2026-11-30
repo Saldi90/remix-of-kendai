@@ -1,4 +1,4 @@
-// Minimal uncompressed ZIP writer for the three OPC parts of a text-only Word document.
+// Minimal uncompressed ZIP writer for text and binary Office package parts.
 // No HTML, remote assets, macros, external relationships or third-party network calls.
 const utf8 = new TextEncoder();
 function crc32(bytes: Uint8Array): number {
@@ -15,11 +15,11 @@ function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   for (const part of parts) { result.set(part, offset); offset += part.length; }
   return result;
 }
-export function zip(parts: { name: string; text: string }[]): Uint8Array<ArrayBuffer> {
+export function zip(parts: { name: string; text: string | Uint8Array }[]): Uint8Array<ArrayBuffer> {
   const locals: Uint8Array[] = [], directory: Uint8Array[] = [];
   let offset = 0;
   for (const part of parts) {
-    const name = utf8.encode(part.name), data = utf8.encode(part.text), crc = crc32(data);
+    const name = utf8.encode(part.name), data = typeof part.text === "string" ? utf8.encode(part.text) : part.text, crc = crc32(data);
     const local = new Uint8Array(30), l = new DataView(local.buffer);
     l.setUint32(0, 0x04034b50, true); l.setUint16(4,20,true); l.setUint16(6,0x800,true);
     l.setUint16(12,33,true); l.setUint32(14,crc,true); l.setUint32(18,data.length,true);
