@@ -82,7 +82,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
   const [prompt, setPrompt] = useState("");
   const [agentMode, setAgentMode] = useState<AgentMode>(initialMode);
   const [pptTheme, setPptTheme] = useState<PptThemeId>("kendai");
-  const [exportSlides, setExportSlides] = useState<SlideDraft[] | null>(null);
+  const [exportSlides, setExportSlides] = useState<{slides:SlideDraft[];userTask:string} | null>(null);
   const [activeAgent, setActiveAgent] = useState<Specialist | null>(null);
   const [agentPlan, setAgentPlan] = useState<string[]>([]);
   const [planFallback, setPlanFallback] = useState(false);
@@ -332,7 +332,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           {!user && <Button onClick={() => setAuth(true)}>Masuk untuk membuka percakapan</Button>}
           <Conversation className="chat-thread">
             <ConversationContent>
-              {messages.map((m) => (
+              {messages.map((m,messageIndex) => (
                 <Message key={m.id} from={m.role}>
                   <div className="chat-sender flex items-center gap-2">
                     {m.role === "assistant" ? (
@@ -376,7 +376,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                       catch { toast.error("Dokumen belum dapat dibuat."); }
                     }}><FileText className="size-3" /></MessageAction>
                     {extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")).length > 0 && <MessageAction tooltip="Unduh presentasi PowerPoint (.pptx)" onClick={() => {
-                      setExportSlides(extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")));
+                      const task = messages.slice(0,messageIndex).reverse().find(previous=>previous.role==="user");
+                      setExportSlides({slides:extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")),userTask:task?.parts.filter(p=>p.type==="text").map(p=>p.text).join("")??""});
                     }}><Presentation className="size-3" /></MessageAction>}
                     </div>
                   )}
@@ -596,7 +597,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           <Button type="button" onClick={() => { setAttachmentNotice(false); documentInput.current?.click(); }}>Setuju dan pilih dokumen</Button>
         </DialogContent>
       </Dialog>
-      {exportSlides && <SlideExportDialog slides={exportSlides} theme={pptTheme} onClose={()=>setExportSlides(null)} />}
+      {exportSlides && <SlideExportDialog slides={exportSlides.slides} userTask={exportSlides.userTask} theme={pptTheme} onClose={()=>setExportSlides(null)} />}
       <AccountDialog open={auth} onOpenChange={setAuth} />
     </main>
   );

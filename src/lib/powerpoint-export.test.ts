@@ -1,6 +1,7 @@
 import { describe,it,expect } from "vitest";
 import { extractSlides,buildPowerPoint } from "./powerpoint-export";
 import { parseChartRows } from "./slide-visuals";
+import { automaticVisuals, chartFromUserTask } from "./auto-slide-visuals";
 describe("editable PowerPoint export",()=>{
   const markdown="## Storyboard slide\n### Slide 1: A & B\n- Isi pertama\n- Isi kedua\n### Slide 2: Kesimpulan\n- Tinjau bukti\n## Catatan penyaji\n- Bukan konten slide";
   it("extracts only structured storyboard content",()=>{
@@ -26,3 +27,15 @@ it("accepts only explicit numeric values and renders editable bars with source",
   expect(text).toContain("Data pengguna 2026");expect(text).toContain("20.5");expect(text).toContain('name="Accent"');
 });
 it("rejects unsourced charts",()=>{expect(()=>buildPowerPoint([{title:"Data",bullets:["Review"]}],"kendai",{0:{kind:"chart",rows:[{label:"A",value:1},{label:"B",value:2}],source:"",unit:""}})).toThrow();});
+
+it("selects visual hints and avoids fabricated data",()=>{
+ const slides=extractSlides("## Storyboard slide\n### Slide 1: AI\n- Teknologi pembelajaran\nVisual: technology\n### Slide 2: Metode\n- Kumpulkan\n- Analisis\nVisual: diagram\n### Slide 3: Data\n- Hasil\nVisual: chart");
+ expect(slides[0].visualHint).toBe("technology");
+ const visuals=automaticVisuals(slides);
+ expect(visuals[0].kind).toBe("illustration");expect(visuals[1].kind).toBe("diagram");expect(visuals[2].kind).toBe("illustration");
+ const actual=automaticVisuals(slides,"Data grafik:\nA;10\nB;20\nSumber: Data pengguna");
+ expect(actual[2].kind).toBe("chart");
+ expect(chartFromUserTask("Data grafik:\nA;10\nB;20")).toBeUndefined();
+ const bytes=buildPowerPoint(slides,"kendai",visuals);
+ expect(new TextDecoder().decode(bytes)).toContain("Concept illustration");
+});

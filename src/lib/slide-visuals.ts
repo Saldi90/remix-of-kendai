@@ -1,7 +1,12 @@
 export type ChartRow = { label:string; value:number };
 export type SlideChart = { kind:"chart"; rows:ChartRow[]; source:string; unit:string };
 export type SlideImage = { kind:"image"; bytes:Uint8Array; width:number; height:number; caption:string };
-export type SlideVisual = SlideChart | SlideImage;
+export const ILLUSTRATION_KINDS = ["education","research","data","technology","law","health","environment","general"] as const;
+export type IllustrationKind = typeof ILLUSTRATION_KINDS[number];
+export type VisualHint = "chart" | "diagram" | "none" | IllustrationKind;
+export type SlideDiagram = { kind:"diagram"; items:string[] };
+export type SlideIllustration = { kind:"illustration"; subject:IllustrationKind };
+export type SlideVisual = SlideChart | SlideImage | SlideDiagram | SlideIllustration;
 export type SlideVisuals = Record<number,SlideVisual>;
 export function parseChartRows(input:string):ChartRow[] {
   const lines=input.trim().split(/\r?\n/).filter(line=>line.trim());
@@ -19,6 +24,10 @@ export function parseChartRows(input:string):ChartRow[] {
 export function validateVisual(v:SlideVisual) {
   if(v.kind==="chart") {
     if(!v.source.trim()||v.source.length>180||v.unit.length>30||v.rows.length<2||v.rows.length>6||new Set(v.rows.map(r=>r.label)).size!==v.rows.length||v.rows.some(r=>!r.label.trim()||r.label.length>35||!Number.isFinite(r.value)||r.value<0||r.value>1e12))throw Error("Data atau sumber grafik tidak valid.");
+  } else if(v.kind==="diagram") {
+    if(v.items.length<2||v.items.length>5||v.items.some(item=>!item.trim()||item.length>140))throw Error("Diagram belum valid.");
+  } else if(v.kind==="illustration") {
+    if(!ILLUSTRATION_KINDS.includes(v.subject))throw Error("Ilustrasi belum valid.");
   } else {
     if(v.bytes.length<24||v.bytes.length>2_000_000||![137,80,78,71,13,10,26,10].every((b,i)=>v.bytes[i]===b)||!Number.isInteger(v.width)||!Number.isInteger(v.height)||v.width<1||v.height<1||v.width>1600||v.height>1600||v.caption.length>180)throw Error("Gambar PNG belum valid.");
     const header=new DataView(v.bytes.buffer,v.bytes.byteOffset,v.bytes.byteLength);

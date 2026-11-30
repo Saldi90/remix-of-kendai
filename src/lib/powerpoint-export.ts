@@ -1,8 +1,9 @@
 import { zip, xml, declaration as d } from "./office-package";
 import { getPptTheme, type PptThemeId } from "./agent-templates";
-import { validateVisual, type SlideVisual, type SlideVisuals } from "./slide-visuals";
+import { validateVisual, type SlideVisual, type SlideVisuals, type VisualHint } from "./slide-visuals";
+import { parseVisualHint } from "./auto-slide-visuals";
 
-export type SlideDraft = { title:string; bullets:string[] };
+export type SlideDraft = { title:string; bullets:string[]; visualHint?:VisualHint };
 export function extractSlides(markdown:string): SlideDraft[] {
   if (markdown.length > 120000) return [];
   const result: SlideDraft[] = [];
@@ -18,6 +19,8 @@ export function extractSlides(markdown:string): SlideDraft[] {
       if(result.length>=12)break;
       result.push(current); continue;
     }
+    const hint=/^Visual:\s*(\w+)\s*$/i.exec(line.trim());
+    if(current && hint){const value=parseVisualHint(hint[1]);if(value)current.visualHint=value;continue;}
     const bullet=/^\s*[-*]\s+(.+)$/.exec(line);
     if(current && bullet && current.bullets.length<5) {
       const value=bullet[1].replace(/\*\*/g,"").trim().slice(0,140);
@@ -56,11 +59,54 @@ function chartShapes(v:Extract<SlideVisual,{kind:"chart"}>,t:ReturnType<typeof g
       box(id+2,11100000,y,750000,Math.round(step),[String(row.value)],1200,t.title,true);
   }).join("")+box(50,6400000,5750000,5400000,500000,["Sumber: "+v.source],1050,t.body);
 }
+function shape(id:number,geom:"ellipse"|"roundRect"|"rect"|"diamond"|"triangle"|"rightArrow",x:number,y:number,w:number,h:number,color:string) {
+  return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="Concept illustration"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="'+geom+'"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+}
+function illustration(v:Extract<SlideVisual,{kind:"illustration"}>,t:ReturnType<typeof getPptTheme>) {
+  let id=20;const q=(geom:Parameters<typeof shape>[1],x:number,y:number,w:number,h:number,c=t.accent)=>shape(id++,geom,x,y,w,h,c);
+  const x=6500000,y=1600000;
+  const bg=t.bg==="FFFFFF"||t.bg==="F8FAFC"||t.bg==="F5F3FF"?"E2E8F0":"20324E";
+  const base=q("roundRect",x,y,5250000,4300000,bg);
+  let art="";
+  if(v.subject==="education"){
+    art=q("roundRect",x+750000,y+1100000,1700000,2200000)+q("roundRect",x+2500000,y+1100000,1700000,2200000,t.body)+q("rect",x+2450000,y+1200000,100000,2000000,bg);
+    for(let i=0;i<3;i++)art+=q("rect",x+1050000,y+1500000+i*430000,1100000,85000,bg)+q("rect",x+2800000,y+1500000+i*430000,1100000,85000,bg);
+  }else if(v.subject==="technology"){
+    art=q("roundRect",x+1350000,y+700000,2550000,2850000)+q("roundRect",x+1650000,y+1000000,1950000,2250000,bg);
+    for(let i=0;i<5;i++)art+=q("rect",x+1550000+i*450000,y+450000,130000,300000)+q("rect",x+1550000+i*450000,y+3500000,130000,300000);
+    art+=q("ellipse",x+2220000,y+1450000,850000,850000,t.body);
+  }else if(v.subject==="law"){
+    art=q("rect",x+2470000,y+850000,230000,2450000)+q("rect",x+850000,y+1300000,3450000,180000)+q("triangle",x+650000,y+1500000,1550000,1450000,t.body)+q("triangle",x+3050000,y+1500000,1550000,1450000,t.body)+q("roundRect",x+1700000,y+3250000,1800000,300000);
+  }else if(v.subject==="health"){
+    art=q("roundRect",x+1050000,y+700000,3100000,3000000,t.body)+q("rect",x+2260000,y+1050000,720000,2300000)+q("rect",x+1480000,y+1830000,2280000,740000);
+  }else if(v.subject==="environment"){
+    art=q("rect",x+2530000,y+1900000,220000,1500000,t.body)+q("ellipse",x+900000,y+750000,1800000,1800000)+q("ellipse",x+2600000,y+750000,1800000,1800000)+q("roundRect",x+1350000,y+3350000,2550000,250000,t.body);
+  }else if(v.subject==="research"){
+    art=q("ellipse",x+1000000,y+650000,2700000,2700000)+q("ellipse",x+1350000,y+1000000,2000000,2000000,bg)+q("roundRect",x+3400000,y+2800000,650000,1050000,t.body);
+  }else if(v.subject==="data"){
+    // Qualitative icon, deliberately not a chart with implied measurements.
+    art=q("roundRect",x+650000,y+800000,3950000,2750000,t.body);
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++)art+=q("rect",x+1000000+j*1150000,y+1130000+i*710000,900000,500000,i===0?t.accent:bg);
+  }else{
+    art=q("ellipse",x+1750000,y+550000,1750000,1750000)+q("diamond",x+750000,y+2550000,1250000,1250000,t.body)+q("diamond",x+3250000,y+2550000,1250000,1250000,t.body)+q("rect",x+2500000,y+2150000,210000,1050000);
+  }
+  return base+art+box(95,x+230000,y+3850000,4750000,260000,["Ilustrasi konsep · bukan data"],1000,t.body);
+}
+function diagram(v:Extract<SlideVisual,{kind:"diagram"}>,t:ReturnType<typeof getPptTheme>) {
+  const x=6500000,y=1630000,h=Math.floor(4200000/v.items.length);
+  const bg=t.bg==="FFFFFF"||t.bg==="F8FAFC"||t.bg==="F5F3FF"?"E2E8F0":"20324E";
+  return v.items.map((item,i)=>{
+    const top=y+i*h,id=20+i*3;
+    return shape(id,"roundRect",x,top,5200000,h-90000,bg)+shape(id+1,"ellipse",x+180000,top+130000,240000,240000,t.accent)+box(id+2,x+600000,top+95000,4400000,h-190000,[item],1450,t.title);
+  }).join("");
+}
 function slideXml(s:SlideDraft,index:number,total:number,themeId:PptThemeId,visual?:SlideVisual) {
   const t=getPptTheme(themeId);
   const accent=t.layout==="top"?solidRect(6,0,0,12192000,120000,t.accent):t.layout==="stripe"?solidRect(6,240000,380000,95000,950000,t.accent):solidRect(6,640000,1400000,10900000,35000,t.accent);
-  const visualShapes=visual?.kind==="image"?picture(visual)+box(8,6400000,5700000,5400000,500000,[visual.caption],1050,t.body):visual?.kind==="chart"?chartShapes(visual,t):"";
-  const content=accent+box(2,640000,410000,11000000,950000,[s.title],3000,t.title,true)+box(3,660000,1520000,visual?5500000:10900000,4700000,s.bullets.map(b=>"• "+b),visual?1850:2100,t.body)+visualShapes+box(4,660000,6350000,9500000,300000,["KendAI  |  Draf akademik — tinjau sumber"],1100,t.accent)+box(5,11000000,6350000,650000,300000,[String(index+1)+" / "+total],1100,t.accent);
+  const visualShapes=visual?.kind==="image"?picture(visual)+box(8,6400000,5700000,5400000,500000,[visual.caption],1050,t.body):visual?.kind==="chart"?chartShapes(visual,t):visual?.kind==="diagram"?diagram(visual,t):visual?.kind==="illustration"?illustration(visual,t):"";
+  const titleY=index===0 && visual?.kind==="illustration"?700000:410000;
+  const titleSize=index===0?3500:3000;
+  const content=accent+box(2,640000,titleY,11000000,950000,[s.title],titleSize,t.title,true)+box(3,660000,index===0?1800000:1520000,visual?5500000:10900000,4400000,s.bullets.map(b=>"• "+b),visual?1850:2100,t.body)+visualShapes+box(4,660000,6350000,9500000,300000,["KendAI  |  Draf akademik — tinjau sumber"],1100,t.accent)+box(5,11000000,6350000,650000,300000,[String(index+1)+" / "+total],1100,t.accent);
   return d+'<p:sld'+ns+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="'+t.bg+'"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+content+'</p:spTree></p:cSld>'+override+'</p:sld>';
 }
 const colors=[["dk1","000000"],["lt1","FFFFFF"],["dk2","0B1425"],["lt2","E2E8F0"],["accent1","22D3EE"],["accent2","818CF8"],["accent3","34D399"],["accent4","FBBF24"],["accent5","A78BFA"],["accent6","60A5FA"],["hlink","2563EB"],["folHlink","7C3AED"]];
