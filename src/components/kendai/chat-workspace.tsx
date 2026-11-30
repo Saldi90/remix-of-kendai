@@ -1,0 +1,447 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useServerFn } from "@tanstack/react-start";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { UIMessage, ChatStatus } from "ai";
+import {
+  ArrowUp,
+  ArrowRight,
+  Paperclip,
+  Mic,
+  Telescope,
+  ChevronDown,
+  Copy,
+  Download,
+  ShieldCheck,
+  Plus,
+  UserRound,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  PromptInput,
+  PromptInputTextarea,
+  PromptInputFooter,
+  PromptInputSubmit,
+} from "@/components/ai-elements/prompt-input";
+import {
+  Conversation,
+  ConversationContent,
+  ConversationScrollButton,
+  ConversationDownload,
+} from "@/components/ai-elements/conversation";
+import {
+  Message,
+  MessageContent,
+  MessageResponse,
+  MessageAction,
+} from "@/components/ai-elements/message";
+import { Shimmer } from "@/components/ai-elements/shimmer";
+import { useAccount } from "./account-context";
+import { AccountDialog } from "./account-dialog";
+import { IconButton } from "./app-shell";
+import { ModuleGrid } from "./module-grid";
+import { createConversation, loadConversation } from "@/lib/chat.functions";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
+import logo from "@/assets/kendai-anoa.png.asset.json";
+export function ChatWorkspace({ id }: { id?: string }) {
+  const { user, account } = useAccount();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const create = useServerFn(createConversation);
+  const load = useServerFn(loadConversation);
+  const [auth, setAuth] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const [messages, setMessages] = useState<UIMessage[]>([]);
+  const [status, setStatus] = useState<ChatStatus>("ready");
+  const [error, setError] = useState("");
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const abort = useRef<AbortController | null>(null);
+  const started = useRef(false);
+  const { data: conversation, error: loadError } = useQuery({
+    queryKey: ["conversation", id, user?.id],
+    queryFn: () => load({ data: { id: id ?? "" } }),
+    enabled: !!id && !!user,
+    retry: false,
+  });
+  useEffect(() => {
+    if (conversation)
+      setMessages(
+        conversation.messages.map((m) => ({
+          id: m.id,
+          role: m.role === "user" ? "user" : "assistant",
+          parts: [{ type: "text", text: m.content }],
+        })),
+      );
+  }, [conversation]);
+  useEffect(() => {
+    textarea.current?.focus();
+    return () => abort.current?.abort();
+  }, []);
+  async function send(text: string, conversationId?: string) {
+    if (!text.trim() || status === "streaming" || status === "submitted") return;
+    if (!user) {
+      setAuth(true);
+      return;
+    }
+    setError("");
+    setStatus("submitted");
+    const userMessage: UIMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      parts: [{ type: "text", text }],
+    };
+    const assistantId = crypto.randomUUID();
+    setMessages((previous) => [...previous, userMessage]);
+    setPrompt("");
+    textarea.current?.focus();
+    const control = new AbortController();
+    abort.current = control;
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) throw new Error("Silakan masuk kembali.");
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ prompt: text, ...(conversationId ? { conversationId } : {}) }),
+        signal: control.signal,
+      });
+      if (!response.ok) {
+        const body = await response.json();
+        throw new Error(typeof body.error === "string" ? body.error : "AI belum tersedia.");
+      }
+      if (!response.body) throw new Error("Respons tidak tersedia.");
+      setMessages((previous) => [
+        ...previous,
+        { id: assistantId, role: "assistant", parts: [{ type: "text", text: "" }] },
+      ]);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let finished = false;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        let end = buffer.indexOf("\n\n");
+        while (end !== -1) {
+          const frame = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          for (const line of frame.split("\n")) {
+            if (!line.startsWith("data: ")) continue;
+            const event = JSON.parse(line.slice(6));
+            if (event.type === "delta") {
+              setStatus("streaming");
+              setMessages((previous) =>
+                previous.map((m) =>
+                  m.id === assistantId
+                    ? {
+                        ...m,
+                        parts: [
+                          {
+                            type: "text",
+                            text:
+                              m.parts
+                                .filter((p) => p.type === "text")
+                                .map((p) => p.text)
+                                .join("") + event.text,
+                          },
+                        ],
+                      }
+                    : m,
+                ),
+              );
+            }
+            if (event.type === "error") throw new Error(event.message);
+            if (event.type === "done") finished = true;
+          }
+          end = buffer.indexOf("\n\n");
+        }
+      }
+      if (!finished) throw new Error("Respons terputus. Hasil ini belum lengkap.");
+      void queryClient.invalidateQueries({ queryKey: ["conversations"] });
+    } catch (e) {
+      if (!control.signal.aborted) {
+        setError(e instanceof Error ? e.message : "Permintaan belum berhasil.");
+        setPrompt(text);
+      }
+    } finally {
+      setStatus("ready");
+      textarea.current?.focus();
+      abort.current = null;
+    }
+  }
+  useEffect(() => {
+    if (!id || !user || started.current || !conversation) return;
+    const pending = sessionStorage.getItem(`kendai-prompt:${id}`);
+    if (pending) {
+      started.current = true;
+      sessionStorage.removeItem(`kendai-prompt:${id}`);
+      void send(pending, id);
+    }
+  }, [id, user, conversation]);
+  useEffect(() => {
+    if (!user) {
+      setMessages([]);
+      abort.current?.abort();
+    }
+  }, [user]);
+  async function submit(text: string) {
+    if (!user) {
+      setAuth(true);
+      return;
+    }
+    if (id) {
+      await send(text, id);
+      return;
+    }
+    try {
+      setStatus("submitted");
+      const created = await create({ data: { prompt: text } });
+      sessionStorage.setItem(`kendai-prompt:${created.id}`, text);
+      await navigate({ to: "/chat/$id", params: { id: created.id } });
+    } catch {
+      setStatus("ready");
+      toast.error("Percakapan belum berhasil dibuat.");
+    }
+  }
+  const active = !!id;
+  const name = account?.profile.full_name?.split(" ")[0];
+  return (
+    <main className="workspace">
+      {active ? (
+        <>
+          <div className="section-heading">
+            <div>
+              <h2>{conversation?.title ?? "Percakapan KendAI"}</h2>
+              <p>AI Chat · Akademik</p>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/">
+                <Plus className="size-3" />
+                Baru
+              </Link>
+            </Button>
+          </div>
+          {loadError && (
+            <p role="alert" className="text-sm text-destructive">
+              Percakapan tidak ditemukan atau tidak dapat diakses.
+            </p>
+          )}
+          {!user && <Button onClick={() => setAuth(true)}>Masuk untuk membuka percakapan</Button>}
+          <Conversation className="chat-thread">
+            <ConversationContent>
+              {messages.map((m) => (
+                <Message key={m.id} from={m.role}>
+                  <div className="chat-sender flex items-center gap-2">
+                    {m.role === "assistant" ? (
+                      <img src={logo.url} alt="" className="size-7 object-contain" />
+                    ) : (
+                      <UserRound className="size-4" />
+                    )}
+                    {m.role === "assistant" ? "KendAI" : "Anda"}
+                  </div>
+                  <MessageContent className="chat-body">
+                    {m.parts.map((part, index) =>
+                      part.type === "text" ? (
+                        <MessageResponse
+                          key={index}
+                          isAnimating={status === "streaming" && m.role === "assistant"}
+                        >
+                          {part.text}
+                        </MessageResponse>
+                      ) : null,
+                    )}
+                  </MessageContent>
+                  {m.role === "assistant" && status === "ready" && (
+                    <MessageAction
+                      tooltip="Salin jawaban"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .writeText(
+                            m.parts
+                              .filter((p) => p.type === "text")
+                              .map((p) => p.text)
+                              .join(""),
+                          )
+                          .then(() => toast.success("Jawaban disalin."));
+                      }}
+                    >
+                      <Copy className="size-3" />
+                    </MessageAction>
+                  )}
+                </Message>
+              ))}
+              {status === "submitted" && <Shimmer>Menyiapkan jawaban akademik…</Shimmer>}
+            </ConversationContent>
+            <ConversationScrollButton />
+            {messages.length > 0 && status === "ready" && (
+              <ConversationDownload
+                messages={messages}
+                filename="kendai-percakapan.md"
+                aria-label="Unduh percakapan"
+              />
+            )}
+          </Conversation>
+        </>
+      ) : (
+        <>
+          <section className="welcome">
+            <div className="mascot-scene">
+              <span className="mascot-orbit" />
+              <img src={logo.url} alt="Maskot anoa robotik KendAI" />
+            </div>
+            <span className="welcome-eyebrow">
+              <span className="status-dot" />
+              Your Academic Intelligence Partner
+            </span>
+            <h1>
+              Selamat datang{name ? `, ${name}` : " di"}{" "}
+              <span className="brand-gradient">{name ? "KendAI" : "KendAI"}</span>
+              <span className="text-primary">.</span>
+            </h1>
+            <p>
+              Apa yang ingin Anda teliti, pelajari, atau ciptakan hari ini?
+              <br />
+              <span className="text-muted-foreground">
+                Satu ruang untuk ide, riset, dan karya terbaik Anda.
+              </span>
+            </p>
+          </section>
+        </>
+      )}
+      <PromptInput className="composer" onSubmit={({ text }) => submit(text)}>
+        <PromptInputTextarea
+          ref={textarea}
+          aria-label="Pesan untuk KendAI"
+          placeholder={
+            active
+              ? "Lanjutkan percakapan Anda…"
+              : "Tanyakan apa saja, atau mulai dari ide penelitian Anda…"
+          }
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          maxLength={12000}
+        />
+        <PromptInputFooter className="composer-bottom">
+          <div className="composer-tools">
+            <IconButton
+              label="Lampiran dokumen — segera hadir"
+              onClick={() => toast.info("Pemrosesan dokumen akan hadir pada tahap berikutnya.")}
+            >
+              <Paperclip className="size-4 text-muted-foreground" />
+            </IconButton>
+            <IconButton
+              label="Input suara — segera hadir"
+              onClick={() => toast.info("Input suara belum diaktifkan.")}
+            >
+              <Mic className="size-4 text-muted-foreground" />
+            </IconButton>
+            <span className="h-4 w-px bg-border mx-1" />
+            <select className="native-select" aria-label="Modul AI" defaultValue="chat">
+              <option value="chat">Auto AI · Chat</option>
+              <option disabled>Academic — segera hadir</option>
+              <option disabled>Teaching — segera hadir</option>
+            </select>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="desktop-only text-[10px] text-muted-foreground"
+              onClick={() => toast.info("Deep Research terverifikasi belum diaktifkan.")}
+            >
+              <Telescope className="size-3" />
+              Deep Research
+            </Button>
+          </div>
+          <div className="flex gap-3 items-center">
+            <span className="desktop-only text-[9px] text-muted-foreground">GPT-6 Astra</span>
+            <PromptInputSubmit
+              status={status}
+              aria-label={
+                status === "submitted" || status === "streaming"
+                  ? "Hentikan jawaban"
+                  : "Kirim pesan"
+              }
+              disabled={!prompt.trim() && status === "ready"}
+              onStop={() => abort.current?.abort()}
+            >
+              {status === "streaming" || status === "submitted" ? undefined : (
+                <ArrowUp className="size-4" />
+              )}
+            </PromptInputSubmit>
+          </div>
+        </PromptInputFooter>
+      </PromptInput>
+      {error && (
+        <p role="alert" className="mt-3 text-xs text-destructive">
+          {error}
+        </p>
+      )}
+      <p className="composer-note">
+        KendAI dapat membuat kesalahan. Selalu tinjau informasi dan referensi akademik.
+      </p>
+      {!active && (
+        <>
+          <div className="prompt-chips">
+            {[
+              {
+                label: "Temukan ide penelitian",
+                text: "Bantu saya menemukan ide penelitian untuk bidang hukum.",
+              },
+              {
+                label: "Susun kerangka artikel",
+                text: "Bantu saya menyusun kerangka artikel ilmiah.",
+              },
+              {
+                label: "Rancang materi kuliah",
+                text: "Bantu saya merancang materi kuliah pengantar hukum.",
+              },
+            ].map((c) => (
+              <Button
+                key={c.label}
+                variant="outline"
+                className="prompt-chip"
+                onClick={() => {
+                  setPrompt(c.text);
+                  textarea.current?.focus();
+                }}
+              >
+                {c.label}
+                <ArrowUp className="size-3 rotate-45" />
+              </Button>
+            ))}
+          </div>
+          <section>
+            <div className="section-heading">
+              <div>
+                <h2>Jelajahi kemungkinan baru</h2>
+                <p>Ruang khusus untuk setiap langkah perjalanan akademik Anda.</p>
+              </div>
+              <Button asChild variant="link" className="text-[11px] px-0">
+                <Link to="/modules">
+                  Semua modul
+                  <ArrowRight className="size-3" />
+                </Link>
+              </Button>
+            </div>
+            <ModuleGrid />
+          </section>
+        </>
+      )}
+      <footer className="workspace-footer">
+        <span>Research Smarter. Create Better. Teach Beyond.</span>
+        <span className="flex gap-1.5 items-center">
+          <ShieldCheck className="size-3" />
+          Integritas akademik, selalu.
+        </span>
+      </footer>
+      <AccountDialog open={auth} onOpenChange={setAuth} />
+    </main>
+  );
+}
