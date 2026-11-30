@@ -438,15 +438,24 @@ function ChatWorkspaceView({ id }: { id?: string }) {
               <Mic className="size-4 text-muted-foreground" />
             </IconButton>
             <span className="h-4 w-px bg-border mx-1" />
-            <select className="native-select" aria-label="Mode AI" value={agentMode} disabled={working || documentBusy} onChange={e => { const value = e.target.value as AgentMode; if (AGENT_MODES.includes(value)) setAgentMode(value); }}>
-              <option value="auto">Auto Agent</option>
-              <option value="chat">AI Chat</option>
-              <option value="research">Research Agent</option>
-              <option value="academic">Academic Agent</option>
-              <option value="journal">Journal Agent</option>
-              <option value="teaching">Teaching Agent</option>
-              <option value="slides">Slides Agent · Outline</option>
-            </select>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="outline" size="sm" className="composer-model-trigger" aria-label="Pilih mode AI" disabled={working || documentBusy}>
+                  {agentMode === "auto" ? "Auto Agent" : agentMode === "chat" ? "AI Chat" : AGENTS[agentMode].label}
+                  <ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="bottom" sideOffset={8} avoidCollisions={false} className="min-w-44 max-h-[min(320px,45vh)] overflow-y-auto">
+                <DropdownMenuLabel className="text-[11px]">Pilih mode AI</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {AGENT_MODES.map(mode => (
+                  <DropdownMenuItem key={mode} className="gap-2 text-[11px]" onSelect={() => setAgentMode(mode)}>
+                    <span className="size-3 shrink-0">{agentMode === mode && <Check className="size-3 text-primary" />}</span>
+                    <span className="flex-1">{mode === "auto" ? "Auto Agent" : mode === "chat" ? "AI Chat" : mode === "slides" ? "Slides Agent · Outline" : AGENTS[mode].label}</span>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button
               type="button"
               variant="ghost"
