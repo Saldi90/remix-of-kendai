@@ -1,20 +1,5 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": [
-    {
-      "idx": 0,
-      "version": "7",
-      "when": 1796031689492,
-      "tag": "0000_kendai_foundation",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "7",
-      "when": 1796035812015,
-      "tag": "0001_kendai_avatar_access",
-      "breakpoints": true
-    }
-  ]
+  "entries": []
 }
