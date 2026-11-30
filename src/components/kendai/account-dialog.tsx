@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { Button } from "@/components/ui/button";
@@ -65,7 +64,7 @@ export function AccountDialog({
       setBusy(false);
     }
   }
-  async function social(provider: "google" | "lovable") {
+  async function social(provider: "google") {
     setBusy(true);
     try {
       const result = await lovable.auth.signInWithOAuth(provider, {
@@ -241,10 +240,6 @@ export function AccountDialog({
                   />
                 </svg>
                 Lanjutkan dengan Google
-              </Button>
-              <Button variant="outline" disabled={busy} onClick={() => void social("lovable")}>
-                <LovableMark />
-                Lanjutkan dengan Lovable
               </Button>
             </div>
             <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
