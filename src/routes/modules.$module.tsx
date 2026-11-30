@@ -26,7 +26,7 @@ function Module() {
         <>
           <div className="flex flex-wrap items-center gap-3 mb-6">
             <Button asChild><Link to="/" search={{ agent }}><Bot className="size-4" /> Buka agent</Link></Button>
-            <p className="text-xs text-muted-foreground">GPT-4o Free · sesuai kuota sesi · hasil perlu ditinjau.</p>
+            <p className="text-xs text-muted-foreground">GPT-4o Free · 1 kredit per permintaan tercatat · hasil perlu ditinjau.</p>
           </div>
           {module === "research" && <ResearchWorkspace />}
         </>

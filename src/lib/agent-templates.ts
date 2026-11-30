@@ -27,6 +27,11 @@ export const AGENT_STARTERS: Record<Exclude<Specialist,"slides">,Starter[]> = {
   {name:"Research Gap",description:"Arah penelitian potensial",sections:["Tema","Pertanyaan","Bukti diperlukan"],prompt:"Identifikasi kandidat research gap berdasarkan metadata yang ditemukan. Nyatakan bukti teks lengkap yang dibutuhkan sebelum mengklaim gap."},
   {name:"Research Matrix",description:"Rencana telaah artikel",sections:["Referensi","Metode","Bukti"],prompt:"Buat rancangan matriks telaah literatur berdasarkan metadata yang tersedia, dengan kolom metode, hasil, keterbatasan dan bukti yang belum diketahui tetap kosong."},
  ],
+ studio: [
+  {name:"Poster Akademik",description:"Naskah dan hierarki poster",sections:["Judul","Pesan utama","Komposisi"],prompt:"Rancang naskah dan brief desain poster akademik berdasarkan topik saya. Jangan mengarang hasil atau sumber."},
+  {name:"Infografis Pendidikan",description:"Alur informasi visual",sections:["Konsep","Poin utama","Visual"],prompt:"Susun konsep infografis pendidikan dengan pesan ringkas, struktur visual, palet, dan prompt ilustrasi. Gunakan data statistik hanya jika saya memberikannya."},
+  {name:"Ilustrasi Konseptual",description:"Brief gambar edukatif",sections:["Subjek","Komposisi","Prompt"],prompt:"Susun brief dan prompt ilustrasi konsep yang relevan dengan topik saya, tanpa mengklaim gambar telah dibuat."},
+ ],
  teaching: [
   {name:"RPS OBE",description:"Rencana semester",sections:["CPL / CPMK","Pertemuan","Asesmen"],prompt:"Susun draf RPS berbasis OBE. Minta mata kuliah, SKS, CPL resmi, semester, dan jumlah pertemuan bila belum diberikan."},
   {name:"Modul Ajar",description:"Materi pembelajaran",sections:["Tujuan","Materi","Latihan"],prompt:"Susun modul ajar dengan tujuan pembelajaran, materi, aktivitas, latihan, dan evaluasi sesuai topik dan tingkat peserta didik."},

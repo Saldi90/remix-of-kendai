@@ -59,17 +59,17 @@ export const modules = [
     id: "studio",
     name: "Creative Agent",
     subtitle: "Berikan bentuk pada imajinasi.",
-    description: "Ilustrasi, infografis & visual pendidikan.",
+    description: "Brief ilustrasi, naskah poster, infografis & visual pendidikan.",
     icon: Palette,
     tone: "violet",
     category: "Kreatif",
     prompt: "Bantu saya menyusun konsep infografis pendidikan.",
   },
-  { id: "data", name: "Data Agent", subtitle: "Temukan makna dalam data.", description: "Statistik deskriptif, regresi, korelasi, uji t & visualisasi data.", icon: BarChart3, tone: "cyan", category: "Analitik", prompt: "Bantu saya merancang analisis data penelitian." },
+  { id: "data", name: "Data Agent", subtitle: "Temukan makna dalam data.", description: "Statistik, reliabilitas, ANOVA, uji nonparametrik & matriks korelasi.", icon: BarChart3, tone: "cyan", category: "Analitik", prompt: "Bantu saya merancang analisis data penelitian." },
   { id: "personal", name: "Personal Agent", subtitle: "Kelola tugas akademik Anda.", description: "Manajemen tugas, memori & produktivitas.", icon: BrainCircuit, tone: "blue", category: "Produktivitas", prompt: "Bantu saya merencanakan pekerjaan akademik." },
 ];
 export function availableAgent(id: string): Specialist | undefined {
-  return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" ? id : undefined;
+  return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" || id === "studio" ? id : undefined;
 }
 export function agentCardStatus(id: string): string {
   return id === "data" ? "ANALISIS" : id === "research" ? "RISET" : id === "slides" ? "PPTX" : availableAgent(id) ? "DRAF" : "COMING SOON";

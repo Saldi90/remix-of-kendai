@@ -1,8 +1,8 @@
 import { numericValue, type Dataset, type Cell } from "./data-analysis";
 
 export type DecimalMode="dot"|"comma";
-export type AnalysisMethod="linear"|"paired"|"welch"|"anova"|"multiple"|"reliability"|"normality"|"spearman"|"mannwhitney"|"wilcoxon";
-export type AnalysisResult={method:AnalysisMethod; rows:Cell[][]; points?:{x:number;y:number}[]; line?:{slope:number;intercept:number}; p:number|null; excluded:number; note:string};
+export type AnalysisMethod="linear"|"paired"|"welch"|"anova"|"multiple"|"reliability"|"normality"|"spearman"|"mannwhitney"|"wilcoxon"|"kruskal"|"chisquare"|"matrix";
+export type AnalysisResult={method:AnalysisMethod; rows:Cell[][]; points?:{x:number;y:number}[]; line?:{slope:number;intercept:number}; p:number|null; excluded:number; note:string; matrix?:{labels:string[];values:(number|null)[][];kind:"correlation"|"counts"}};
 const lanczos=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];
 function logGamma(z:number):number{
  if(z<0.5)return Math.log(Math.PI)-Math.log(Math.sin(Math.PI*z))-logGamma(1-z);
@@ -225,4 +225,53 @@ export function wilcoxonAnalysis(data:Dataset,before:number,after:number,decimal
  const z=variance>0?Math.max(0,Math.abs(plus-total/2)-0.5)/Math.sqrt(variance):null;
  const p=n>=10&&z!==null?normalTail(z):null;
  return {method:"wilcoxon",p,excluded:data.rows.length-valid.length,rows:[["Metode","Wilcoxon signed-rank (dua sisi)"],["Sebelum",data.headers[before]],["Sesudah",data.headers[after]],["Pasangan lengkap",valid.length],["Selisih nol",valid.length-n],["N rank",n],["Pasangan tidak valid",data.rows.length-valid.length],["W positif",plus],["W negatif",minus],["W minimum",Math.min(plus,minus)],["Rank-biserial", (plus-minus)/total],["p dua sisi (normal)",p]],note:"Pasangan harus terkait, selisih antarpasangan independen dan distribusi selisih simetris untuk interpretasi lokasi. Selisih nol diabaikan (metode Wilcox), koreksi ties dan kontinuitas; p asimtotik hanya untuk ≥10 selisih nonnol. Tidak ada p exact."};
+}
+
+// Regularized upper incomplete gamma for chi-square survival probabilities.
+export function chiSquareTail(stat:number,df:number){
+ if(!Number.isFinite(stat)||stat<0||!Number.isFinite(df)||df<=0)throw Error("Statistik chi-square tidak valid.");
+ if(stat===0)return 1;
+ const a=df/2,x=stat/2,factor=Math.exp(a*Math.log(x)-x-logGamma(a)),eps=3e-14,tiny=1e-300;
+ if(x<a+1){
+  let term=1/a,sum=term;
+  for(let i=1;i<=2000;i++){term*=x/(a+i);sum+=term;if(Math.abs(term)<Math.abs(sum)*eps)return Math.max(0,Math.min(1,1-factor*sum));}
+ }else{
+  let b=x+1-a,c=1/tiny,d=1/b,h=d;
+  for(let i=1;i<=2000;i++){const an=-i*(i-a);b+=2;d=an*d+b;if(Math.abs(d)<tiny)d=tiny;c=b+an/c;if(Math.abs(c)<tiny)c=tiny;d=1/d;const delta=d*c;h*=delta;if(Math.abs(delta-1)<eps)return Math.max(0,Math.min(1,factor*h));}
+ }
+ throw Error("Distribusi chi-square tidak konvergen.");
+}
+export function kruskalAnalysis(data:Dataset,groupCol:number,valueCol:number,decimal:DecimalMode):AnalysisResult{
+ checkColumns(data,groupCol,valueCol);const groups=new Map<string,number[]>();let excluded=0;
+ for(const row of data.rows){const label=(row[groupCol]??"").trim(),v=numericValue(row[valueCol]??"",decimal);if(!label||v===undefined){excluded++;continue;}const list=groups.get(label)??[];list.push(v);groups.set(label,list);}
+ const k=groups.size;if(k<2||k>20||[...groups.values()].some(g=>g.length<2))throw Error("Pilih 2–20 kelompok, minimal dua nilai valid per kelompok.");
+ const values=[...groups.values()].flat(),n=values.length,{ranks,ties}=rank(values),correction=1-ties/(n**3-n);
+ if(correction<=0)throw Error("Semua nilai sama; Kruskal–Wallis tidak terdefinisi.");
+ let pos=0,sum=0;const details:Cell[][]=[];
+ for(const [label,g] of groups){const r=ranks.slice(pos,pos+g.length).reduce((s,v)=>s+v,0);pos+=g.length;sum+=r*r/g.length;details.push(["N · "+label,g.length],["Mean rank · "+label,r/g.length]);}
+ const H=Math.max(0,(12*sum/(n*(n+1))-3*(n+1))/correction),p=[...groups.values()].every(g=>g.length>=5)?chiSquareTail(H,k-1):null;
+ return {method:"kruskal",p,excluded,rows:[["Metode","Kruskal–Wallis (koreksi ties)"],["N valid",n],["Dikeluarkan",excluded],["Kelompok",k],["H",H],["df",k-1],["p asimtotik",p],["Epsilon squared (rank)",Math.max(0,(H-k+1)/(n-k))],...details],note:"Kelompok independen. p pendekatan chi-square hanya tersedia jika tiap kelompok memiliki ≥5 observasi. Uji omnibus bukan post-hoc; median hanya dapat dibandingkan bila bentuk distribusi sesuai."};
+}
+export function chiSquareAnalysis(data:Dataset,x:number,y:number):AnalysisResult{
+ checkColumns(data,x,y);const pairs=data.rows.flatMap(row=>{const a=(row[x]??"").trim(),b=(row[y]??"").trim();return a&&b?[[a,b] as const]:[];});
+ const n=pairs.length,aa=[...new Set(pairs.map(p=>p[0]))].sort(),bb=[...new Set(pairs.map(p=>p[1]))].sort();
+ if(aa.length<2||bb.length<2||aa.length>20||bb.length>20)throw Error("Masing-masing variabel harus memiliki 2–20 kategori terisi.");
+ const ai=new Map(aa.map((v,i)=>[v,i])),bi=new Map(bb.map((v,i)=>[v,i])),counts=aa.map(()=>bb.map(()=>0));
+ for(const [a,b] of pairs)counts[ai.get(a)!][bi.get(b)!]++;
+ const rt=counts.map(r=>r.reduce((s,v)=>s+v,0)),ct=bb.map((_,j)=>counts.reduce((s,r)=>s+r[j],0));
+ let stat=0,small=0,min=Infinity;const rows:Cell[][]=[["Metode","Pearson chi-square independensi (tanpa Yates)"],["Variabel baris",data.headers[x]],["Variabel kolom",data.headers[y]],["N valid",n],["Dikeluarkan",data.rows.length-n]];
+ for(let i=0;i<aa.length;i++)for(let j=0;j<bb.length;j++){const expected=rt[i]*ct[j]/n;stat+=(counts[i][j]-expected)**2/expected;min=Math.min(min,expected);if(expected<5)small++;}
+ const df=(aa.length-1)*(bb.length-1),cells=aa.length*bb.length,p=min>=1&&small/cells<=0.2?chiSquareTail(stat,df):null;
+ rows.push(["Chi-square",stat],["df",df],["p asimtotik",p],["Cramér's V",Math.sqrt(stat/(n*Math.min(aa.length-1,bb.length-1)))],["Expected minimum",min],["Sel expected <5",small],["Jumlah sel",cells]);
+ for(let i=0;i<aa.length;i++)for(let j=0;j<bb.length;j++)rows.push(["Observasi · "+aa[i]+" / "+bb[j],counts[i][j]],["Expected · "+aa[i]+" / "+bb[j],rt[i]*ct[j]/n]);
+ return {method:"chisquare",p,excluded:data.rows.length-n,rows,note:"Setiap baris adalah satu observasi independen, bukan frekuensi agregat. p ditahan jika expected <1 atau >20% sel expected <5; Fisher exact belum tersedia. Cramér’s V tidak menunjukkan arah atau kausalitas."};
+}
+export function correlationMatrix(data:Dataset,cols:number[],decimal:DecimalMode):AnalysisResult{
+ if(cols.length<2||cols.length>12||new Set(cols).size!==cols.length||cols.some(c=>!Number.isInteger(c)||c<0||c>=data.headers.length))throw Error("Pilih 2–12 kolom numerik berbeda.");
+ const complete=data.rows.flatMap(row=>{const a=cols.map(c=>numericValue(row[c]??"",decimal));return a.some(v=>v===undefined)?[]:[a as number[]];});
+ if(complete.length<3)throw Error("Minimal tiga observasi lengkap.");
+ const values=cols.map((_,j)=>complete.map(r=>r[j])),labels=cols.map(c=>data.headers[c]),matrix=values.map(a=>values.map(b=>correlation(a,b)));
+ const rows:Cell[][]=[["Metode","Matriks korelasi Pearson (complete-case)"],["N lengkap",complete.length],["Dikeluarkan",data.rows.length-complete.length]];
+ for(let i=0;i<labels.length;i++)for(let j=i;j<labels.length;j++)rows.push([labels[i]+" × "+labels[j],matrix[i][j]]);
+ return {method:"matrix",p:null,excluded:data.rows.length-complete.length,rows,matrix:{labels,values:matrix,kind:"correlation"},note:"Sel kosong berarti korelasi tidak terdefinisi (misalnya variabel konstan). Semua pasangan memakai sampel lengkap yang sama. Tidak ada uji p multipel, imputasi, atau klaim kausalitas."};
 }

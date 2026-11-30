@@ -1,4 +1,4 @@
-export const AGENT_MODES = ["chat","auto","research","academic","journal","teaching","slides"] as const;
+export const AGENT_MODES = ["chat","auto","research","academic","journal","teaching","slides","studio"] as const;
 export type AgentMode = typeof AGENT_MODES[number];
 export type Specialist = Exclude<AgentMode, "auto" | "chat">;
 
@@ -8,6 +8,7 @@ export const AGENTS = {
   journal: { label: "Journal Agent", sections: ["Tujuan manuskrip","Struktur artikel","Catatan penelaahan","Revisi prioritas"], instruction: "Bantu menyusun atau menelaah manuskrip. Jika teks tidak ada, beri kerangka dan checklist, bukan klaim telah menelaah jurnal. Jangan menjanjikan penerimaan." },
   teaching: { label: "Teaching Agent", sections: ["Konteks pembelajaran","CPL dan CPMK","Rencana pembelajaran","Asesmen dan rubrik"], instruction: "Susun draf RPS berbasis OBE atau bahan ajar sesuai tugas; bedakan CPL resmi yang diberikan pengguna dari usulan CPL. Nyatakan asumsi, petakan CPMK, aktivitas, dan asesmen." },
   slides: { label: "Slides Agent", sections: ["Tujuan presentasi","Storyboard slide","Catatan penyaji","Saran visual"], instruction: "Susun storyboard presentasi untuk ekspor PowerPoint. Pada bagian ## Storyboard slide, gunakan tepat format ### Slide 1: Judul lalu 2–5 bullet berawalan tanda -; ulangi hingga 12 slide maksimum. Judul maksimal 100 karakter, setiap bullet maksimal 140 karakter. Setelah bullet tiap slide, tulis satu baris Visual: education/research/data/technology/law/health/environment/general/diagram/chart/none (pilih hanya satu token). Pilih ilustrasi relevan untuk konsep; diagram untuk tahapan; chart HANYA jika pengguna menyediakan angka dan sumber dalam blok Data grafik:. Jangan membuat angka contoh, data atau sumber sendiri. Pilih none untuk slide yang tidak memerlukan visual. Buat judul menarik dan uraian ringkas dari topik pengguna, tanpa meminta tema tambahan jika sudah cukup. Catatan penyaji dan saran visual di bagian terpisah. Server/browser mengolah draf menjadi file; jangan mengklaim file sudah dibuat atau desain sudah dirender." },
+  studio: { label: "Creative Agent", sections: ["Konsep visual","Naskah dan struktur","Arahan desain","Prompt ilustrasi"], instruction: "Rancang poster akademik, infografis, ilustrasi edukatif atau materi visual dari topik pengguna. Buat naskah ringkas, hierarki informasi, palet, komposisi, dan prompt ilustrasi yang dapat digunakan. Jangan mengarang statistik, sumber, merek atau klaim gambar sudah dibuat. Bedakan visual konseptual dari dokumentasi nyata. Hasil berupa brief dan draf teks, bukan gambar yang sudah dirender." },
 } satisfies Record<Specialist,{label:string;sections:string[];instruction:string}>;
 
 export function resolveAgent(mode: AgentMode, prompt: string): Specialist | null {
@@ -15,6 +16,7 @@ export function resolveAgent(mode: AgentMode, prompt: string): Specialist | null
   if (mode !== "auto") return mode;
   const text = prompt.toLocaleLowerCase("id-ID");
   if (/\b(pptx?|powerpoint|slide|presentasi|storyboard)\b/.test(text)) return "slides";
+  if (/\b(infografis|infographic|poster|ilustrasi|illustration|desain visual|visual brief)\b/.test(text)) return "studio";
   if (/\b(rps|obe|cpmk|cpl|sub-cpmk|rubrik|modul ajar|bahan ajar|pembelajaran|perkuliahan|lesson plan)\b/.test(text)) return "teaching";
   if (/\b(cari(?:kan)?|temukan|telusuri|pencarian|search|find)\b[\s\S]{0,90}\b(literatur|referensi|artikel|jurnal|doi|papers?|studies)\b|\b(research gap|literature review|systematic review|doi)\b/.test(text)) return "research";
   if (/\b(jurnal|manuskrip|manuscript|artikel ilmiah|peer review|publikasi|reviewer)\b/.test(text)) return "journal";
