@@ -8,6 +8,17 @@ export const CHAT_MODELS = [
   { id: "openai/gpt-6-astra", label: "GPT-6 Astra", tier: "Premium" },
   { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash", tier: "Premium" },
   { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro", tier: "Premium" },
+  // Catalog placeholders until provider credentials and paid entitlements are implemented.
+  { id: "anthropic/claude-sonnet", label: "Claude Sonnet", tier: "Premium" },
+  { id: "anthropic/claude-opus", label: "Claude Opus", tier: "Premium" },
+  { id: "anthropic/claude-haiku", label: "Claude Haiku", tier: "Premium" },
+  { id: "deepseek/deepseek-chat", label: "DeepSeek Chat", tier: "Premium" },
+  { id: "deepseek/deepseek-reasoner", label: "DeepSeek Reasoner", tier: "Premium" },
+  { id: "xai/grok", label: "Grok", tier: "Premium" },
+  { id: "alibaba/qwen", label: "Qwen", tier: "Premium" },
+  { id: "meta/llama", label: "Llama", tier: "Premium" },
+  { id: "mistral/mistral-large", label: "Mistral Large", tier: "Premium" },
+  { id: "perplexity/sonar", label: "Perplexity Sonar", tier: "Premium" },
 ] as const;
 export function canUseChatModel(model: string): boolean {
   return model === FREE_CHAT_MODEL;
