@@ -12,7 +12,7 @@ import {parseModelCatalog,publicModelChoices} from "./ai-config";
 describe("multi-provider catalog",()=>{
  it("deduplicates discovered model ids without silently enabling them",()=>{expect(parseModelCatalog({data:[{id:"a/b"},{id:"gpt-4o"},{id:"a/b"}],has_more:true})).toEqual({models:["a/b","gpt-4o"],partial:true});});
  it("requires approval and Free entitlement for active routes",()=>{
-  const r={id:"a1234567-1234-4234-9234-123456789abc",provider:"openai" as const,model:"extra/model",tier:"Free" as const,enabled:true};
+  const r={id:"a1234567-1234-4234-9234-123456789abc",provider:"openai" as const,baseUrl:OPENAI_BASE,model:"extra/model",tier:"Free" as const,enabled:true};
   expect(()=>validateApprovedConfig({...DEFAULT_AI_CONFIG,routes:[r]},[p])).toThrow();
   const approved={...p,approvedModels:["extra/model"],freeModels:["extra/model"]};
   const c=validateApprovedConfig({...DEFAULT_AI_CONFIG,routes:[r]},[approved]);
@@ -20,3 +20,6 @@ describe("multi-provider catalog",()=>{
   expect(publicModelChoices({...c,routes:[{...r,tier:"Premium"}]},[approved])[1].available).toBe(false);
  });
 });
+
+// A revoked route must not poison the default configuration.
+it("loads revoked routes without making them selectable",()=>{const raw={...DEFAULT_AI_CONFIG,routes:[{id:"a1234567-1234-4234-9234-123456789abc",provider:"gateway" as const,baseUrl:"https://example.com/v1",model:"extra/model",tier:"Free" as const,enabled:true}]};const c=validateApprovedConfig(raw,[p],false);expect(publicModelChoices(c,[p]).length).toBe(1);});

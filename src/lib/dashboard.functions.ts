@@ -3,7 +3,7 @@ import {z} from "zod";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
 import {DASHBOARD_ROLES,PANELS,canAccessPanel} from "./dashboard-policy";
 import {freeDayBounds,FREE_DAILY_CREDITS} from "./free-usage";
-import {CHAT_MODELS,canUseChatModel,FREE_CHAT_MODEL} from "./chat-models";
+import {FREE_CHAT_MODEL} from "./chat-models";
 import {modules,agentCardStatus} from "./kendai";
 export const getDashboardRoles=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator(z.object({userId:z.string().uuid()})).handler(async({context,data})=>{
  if(context.userId!==data.userId)throw Error("Sesi berubah.");
@@ -44,7 +44,8 @@ export const getDashboardPanel=createServerFn({method:"GET"}).middleware([requir
  }
  if(data.panel==="ai"){
   const [total,completed,failed,cancelled]=await Promise.all([requests(start,resetAt),requests(start,resetAt,"completed"),requests(start,resetAt,"failed"),requests(start,resetAt,"cancelled")]);
-  return {allowed:true as const,panel:"ai" as const,metrics:[{label:"Permintaan hari ini",value:total},{label:"Selesai",value:completed},{label:"Gagal",value:failed},{label:"Dibatalkan",value:cancelled}],models:CHAT_MODELS.map(m=>({label:m.label,tier:m.tier,allowed:canUseChatModel(m.id)}))};
+  const catalog=await import("./ai-config.server").then(m=>m.availableChatModels()).catch(()=>null);
+  return {allowed:true as const,panel:"ai" as const,metrics:[{label:"Permintaan hari ini",value:total},{label:"Selesai",value:completed},{label:"Gagal",value:failed},{label:"Dibatalkan",value:cancelled}],models:catalog?.map(m=>({label:m.label,tier:m.tier,allowed:m.available}))??[],catalogAvailable:catalog!==null};
  }
  if(data.panel==="analytics"||data.panel==="marketing"){
   const days=await Promise.all(Array.from({length:7},async(_,i)=>{const from=start-(6-i)*day,to=from+day;const [total,newProfiles]=await Promise.all([requests(from,to),profiles(from,to)]);return {date:new Date(from+8*3600000).toISOString().slice(0,10),total,newProfiles};}));

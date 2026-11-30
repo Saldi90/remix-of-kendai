@@ -7,7 +7,7 @@ function models(raw:string|undefined){return [...new Set(["gpt-4o",...(raw??"").
 function ids(raw:string|undefined){return [...new Set((raw??"").split(",").map(v=>v.trim()).filter(v=>discoveredModelId.safeParse(v).success))].slice(0,300);}
 export function approvedProviders():ApprovedProvider[]{
  const defaults=models(process.env["KENDAI_OPENAI_APPROVED_MODELS"]);
- const providers:ApprovedProvider[]=[{id:"openai",label:"OpenAI",baseUrl:OPENAI_BASE,keyRef:"OPENAI_API_KEY",keyConfigured:!!process.env["OPENAI_API_KEY"]?.trim(),models:defaults,protocol:"responses",approvedModels:[...new Set([...defaults,...ids(process.env["KENDAI_OPENAI_MODELS"])])],freeModels:[...new Set([...defaults,...ids(process.env["KENDAI_OPENAI_FREE_MODELS"])])]}];
+ const providers:ApprovedProvider[]=[{id:"openai",label:"OpenAI",baseUrl:OPENAI_BASE,keyRef:"OPENAI_API_KEY",keyConfigured:!!process.env["OPENAI_API_KEY"]?.trim(),models:defaults,protocol:"responses",approvedModels:[...new Set([...defaults,...ids(process.env["KENDAI_OPENAI_MODELS"]),...ids(process.env["KENDAI_OPENAI_FREE_MODELS"])])],freeModels:[...new Set([...defaults,...ids(process.env["KENDAI_OPENAI_FREE_MODELS"])])]}];
  for(const [id,prefix] of [["gateway","KENDAI_AI_GATEWAY"],["gateway2","KENDAI_AI_GATEWAY2"],["gateway3","KENDAI_AI_GATEWAY3"],["gateway4","KENDAI_AI_GATEWAY4"],["gateway5","KENDAI_AI_GATEWAY5"]] as const){
   const base=process.env[prefix+"_BASE_URL"]?.trim();if(!base)continue;
   const url=validatedBase(base);if(url===OPENAI_BASE||providers.some(p=>p.baseUrl===url))throw Error("Base URL provider duplikat.");
@@ -46,7 +46,7 @@ export async function readAIConfiguration(){
  const result=await bucket.download(KEY);
  if(result.error||!result.data||result.data.size>MAX_BYTES)throw Error("Konfigurasi AI belum dapat dimuat.");
  const row=recordSchema.parse(JSON.parse(await result.data.text()));
- return {...row,config:validateApprovedConfig(row.config,providers),providers,editable:true};
+ return {...row,config:validateApprovedConfig(row.config,providers,false),providers,editable:true};
 }
 export type AITransport={apiKey:string;endpoint:string;model:string;protocol:"responses"|"chat_completions";documents:boolean};
 export async function runtimeAI(selection="gpt-4o"){
@@ -54,8 +54,10 @@ export async function runtimeAI(selection="gpt-4o"){
  const route=selection==="gpt-4o"?null:(current.config.routes??[]).find(r=>"route-"+r.id===selection&&r.enabled&&r.tier==="Free");
  if(selection!=="gpt-4o"&&!route)throw Error("Model belum diizinkan.");
  const provider=current.providers.find(p=>p.id===(route?route.provider:current.config.provider));
- if(!provider)throw Error("Provider tidak tersedia.");
+ if(!provider||provider.baseUrl!==(route?route.baseUrl:current.config.baseUrl))throw Error("Provider tidak tersedia atau Base URL berubah.");
  const model=route?route.model:current.config.model;
+ if(!route&&!provider.models.includes(model))throw Error("Model default tidak disetujui.");
+ if(route&&!(provider.approvedModels??provider.models).includes(model))throw Error("Model belum disetujui.");
  if(route&&!(provider.freeModels??provider.models).includes(model))throw Error("Model bukan Free.");
  const apiKey=process.env[provider.keyRef]?.trim();if(!apiKey)throw Error("API key belum dikonfigurasi.");
  const protocol=provider.protocol??"responses";
@@ -67,7 +69,7 @@ export async function writeAIConfiguration(actor:string,expected:string|null,raw
  if(!enabled())throw Error("Aktifkan penyimpanan konfigurasi privat terlebih dahulu.");
  const current=await readAIConfiguration();if(current.revision!==expected)throw Error("Konfigurasi telah berubah. Muat ulang.");
  const config=validateApprovedConfig(raw,current.providers);
- if(!current.providers.find(p=>p.id===config.provider)?.keyConfigured)throw Error("API key pada slot ini belum tersedia.");
+ if(!publicModelChoices(config,current.providers).some(m=>m.available))throw Error("Aktifkan minimal satu model Free dengan API key yang tersedia.");
  const revision=crypto.randomUUID(),updatedAt=new Date().toISOString(),body=JSON.stringify({revision,updatedAt,config});
  if(new TextEncoder().encode(body).length>MAX_BYTES)throw Error("Konfigurasi terlalu besar.");
  const audit=await supabaseAdmin.from("audit_logs").insert({actor_id:actor,action:"ai_config_update_attempt:"+revision});
