@@ -22,7 +22,7 @@ function Module() {
         </Link>
       </Button>
       <section className="page-heading">
-        <span className="welcome-eyebrow">{module === "research" ? "ACADEMIC RESEARCH · CROSSREF" : "COMING SOON"}</span>
+        <span className="welcome-eyebrow">{module === "research" ? "ACADEMIC RESEARCH · METADATA" : "COMING SOON"}</span>
         <h1>{m?.name ?? "Modul tidak ditemukan"}</h1>
         <p>{m?.subtitle ?? "Silakan pilih modul di AI Module Store."}</p>
         <p>{m?.description}</p>

@@ -35,7 +35,7 @@ function Modules() {
       </label>
       <ModuleGrid filter={filter} />
       <p className="composer-note mt-7">
-        Deep Research menyediakan pencarian metadata Crossref. Modul khusus lainnya masih dalam pengembangan.
+        Deep Research menyediakan pencarian metadata Crossref dan OpenAlex (memerlukan konfigurasi API). Modul khusus lainnya masih dalam pengembangan.
       </p>
     </main>
   );

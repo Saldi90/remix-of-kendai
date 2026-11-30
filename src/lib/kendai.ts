@@ -27,7 +27,7 @@ export const modules = [
     id: "research",
     name: "Deep Research",
     subtitle: "Temukan dasar bagi ide Anda.",
-    description: "Pencarian literatur, pemeriksaan DOI & ekspor metadata Crossref.",
+    description: "Pencarian literatur Crossref/OpenAlex, DOI & matriks penelitian.",
     icon: Search,
     tone: "cyan",
     category: "Riset",
