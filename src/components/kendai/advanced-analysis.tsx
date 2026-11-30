@@ -3,7 +3,7 @@ import { Activity, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildAnalysisWorkbook, saveAnalysisFile } from "@/lib/analysis-workbook";
 import { safeCsv, type Dataset, type Cell } from "@/lib/data-analysis";
-import { linearAnalysis, pairedAnalysis, welchAnalysis, type AnalysisMethod, type DecimalMode, type AnalysisResult } from "@/lib/advanced-analysis";
+import { linearAnalysis, pairedAnalysis, welchAnalysis, anovaAnalysis, multipleAnalysis, type AnalysisMethod, type DecimalMode, type AnalysisResult } from "@/lib/advanced-analysis";
 const fmt=(v:Cell)=>v===null?"Tidak terdefinisi":typeof v==="number"?(v!==0&&Math.abs(v)<0.0001?v.toExponential(4):new Intl.NumberFormat("id-ID",{maximumSignificantDigits:7}).format(v)):v;
 function Scatter({result}:{result:AnalysisResult}){
  const pts=result.points??[];if(!pts.length||!result.line)return null;
@@ -24,23 +24,25 @@ function Scatter({result}:{result:AnalysisResult}){
 }
 export function AdvancedAnalysis({data,decimal,filename}:{data:Dataset;decimal:DecimalMode;filename:string}){
  const [method,setMethod]=useState<AnalysisMethod>("linear"),[x,setX]=useState(0),[y,setY]=useState(1),[a,setA]=useState(""),[b,setB]=useState(""),[result,setResult]=useState<AnalysisResult|null>(null),[error,setError]=useState("");
+ const [predictors,setPredictors]=useState<number[]>([]);
  const groups=useMemo(()=>Array.from(new Set(data.rows.map(r=>(r[x]??"").trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b)),[data,x]);
  const tooMany=groups.length>100;
  function clear(){setResult(null);setError("");}
- function run(){clear();try{setResult(method==="linear"?linearAnalysis(data,x,y,decimal):method==="paired"?pairedAnalysis(data,x,y,decimal):welchAnalysis(data,x,y,a,b,decimal));}catch(e){setError(e instanceof Error?e.message:"Analisis belum berhasil.");}}
+ function run(){clear();try{setResult(method==="linear"?linearAnalysis(data,x,y,decimal):method==="paired"?pairedAnalysis(data,x,y,decimal):method==="anova"?anovaAnalysis(data,x,y,decimal):method==="multiple"?multipleAnalysis(data,predictors,y,decimal):welchAnalysis(data,x,y,a,b,decimal));}catch(e){setError(e instanceof Error?e.message:"Analisis belum berhasil.");}}
  if(data.headers.length<2)return <section className="border rounded-xl p-4"><h3 className="font-medium text-sm">Analisis lanjutan</h3><p className="text-xs text-muted-foreground">Impor dataset dengan minimal dua kolom.</p></section>;
  const options=data.headers.map((h,i)=><option key={i} value={i}>{h}</option>);
  const rows:Cell[][]=result?[["Statistik","Nilai"],["Sumber",filename],...result.rows,["Asumsi",result.note]]:[];
  return <section className="border rounded-xl p-4 space-y-4">
  <h3 className="flex items-center gap-2 text-sm font-medium"><Activity className="size-4 text-primary"/> Advanced Data Analytics</h3>
- <label className="field">Metode<select value={method} onChange={e=>{setMethod(e.target.value as AnalysisMethod);setA("");setB("");clear();}}><option value="linear">Pearson & regresi linear sederhana</option><option value="paired">Uji t berpasangan</option><option value="welch">Uji t Welch (dua kelompok independen)</option></select></label>
+ <label className="field">Metode<select value={method} onChange={e=>{setMethod(e.target.value as AnalysisMethod);setA("");setB("");setPredictors([]);clear();}}><option value="linear">Pearson & regresi linear sederhana</option><option value="paired">Uji t berpasangan</option><option value="welch">Uji t Welch (dua kelompok independen)</option><option value="anova">ANOVA satu arah</option><option value="multiple">Regresi linear berganda</option></select></label>
  <div className="grid gap-3 sm:grid-cols-2">
- <label className="field">{method==="linear"?"Variabel X":method==="paired"?"Sebelum":"Kolom kelompok"}<select value={x} onChange={e=>{setX(Number(e.target.value));setA("");setB("");clear();}}>{options}</select></label>
- <label className="field">{method==="linear"?"Variabel Y":method==="paired"?"Sesudah":"Kolom nilai numerik"}<select value={y} onChange={e=>{setY(Number(e.target.value));clear();}}>{options}</select></label>
+ {method!=="multiple"&&<label className="field">{method==="linear"?"Variabel X":method==="paired"?"Sebelum":"Kolom kelompok"}<select value={x} onChange={e=>{setX(Number(e.target.value));setA("");setB("");clear();}}>{options}</select></label>}
+ <label className="field">{method==="linear"||method==="multiple"?"Variabel Y":method==="paired"?"Sesudah":"Kolom nilai numerik"}<select value={y} onChange={e=>{const next=Number(e.target.value);setY(next);setPredictors(prev=>prev.filter(i=>i!==next));clear();}}>{options}</select></label>
  </div>
+ {method==="multiple"&&<fieldset className="border rounded-lg p-3"><legend className="text-xs">Prediktor numerik (2–5)</legend><div className="grid gap-2 sm:grid-cols-2 max-h-48 overflow-auto">{data.headers.map((name,i)=>i!==y&&<label key={i} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={predictors.includes(i)} disabled={!predictors.includes(i)&&predictors.length>=5} onChange={e=>{setPredictors(prev=>e.target.checked?[...prev,i]:prev.filter(j=>j!==i));clear();}}/>{name}</label>)}</div></fieldset>}
  {method==="welch"&&(tooMany?<p className="text-xs text-destructive">Kolom kelompok berisi lebih dari 100 kategori. Pilih kolom kategoris yang sesuai.</p>:<div className="grid gap-3 sm:grid-cols-2">{([[a,setA,"Kelompok A"],[b,setB,"Kelompok B"]] as const).map(([value,set,label])=><label key={label} className="field">{label}<select value={value} onChange={e=>{set(e.target.value);clear();}}><option value="">Pilih kategori</option>{groups.map(g=><option key={g} value={g}>{g.slice(0,140)}</option>)}</select></label>)}</div>)}
- <p className="text-xs text-muted-foreground">{method==="linear"?"Hubungan dua variabel numerik; model OLS dengan intercept.":method==="paired"?"Bandingkan perubahan pada pasangan yang sama; selisih = sesudah − sebelum.":"Bandingkan mean dua kelompok independen tanpa asumsi varians sama."} Uji dua sisi, IK 95%, tanpa imputasi data.</p>
- <Button type="button" onClick={run} disabled={x===y||(method==="welch"&&(tooMany||!a||!b||a===b))}>Hitung analisis</Button>
+ <p className="text-xs text-muted-foreground">{method==="linear"?"Hubungan dua variabel numerik; model OLS dengan intercept.":method==="paired"?"Bandingkan perubahan pada pasangan yang sama; selisih = sesudah − sebelum.":method==="anova"?"Bandingkan mean semua kelompok valid (2–20), uji F omnibus.":method==="multiple"?"Prediksi Y dari 2–5 prediktor numerik, OLS dengan intercept.":"Bandingkan mean dua kelompok independen tanpa asumsi varians sama."} Uji t dua sisi dengan IK 95%; uji F omnibus untuk model/ANOVA. Tanpa imputasi data.</p>
+ <Button type="button" onClick={run} disabled={(method!=="multiple"&&x===y)||(method==="multiple"&&predictors.length<2)||(method==="welch"&&(tooMany||!a||!b||a===b))}>Hitung analisis</Button>
  {error&&<p role="alert" className="text-xs text-destructive">{error}</p>}
  {result&&<div className="space-y-3" aria-live="polite">
  {result.points&&<Scatter result={result}/>}

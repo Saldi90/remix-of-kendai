@@ -1,7 +1,7 @@
 import { numericValue, type Dataset, type Cell } from "./data-analysis";
 
 export type DecimalMode="dot"|"comma";
-export type AnalysisMethod="linear"|"paired"|"welch";
+export type AnalysisMethod="linear"|"paired"|"welch"|"anova"|"multiple";
 export type AnalysisResult={method:AnalysisMethod; rows:Cell[][]; points?:{x:number;y:number}[]; line?:{slope:number;intercept:number}; p:number|null; excluded:number; note:string};
 const lanczos=[676.5203681218851,-1259.1392167224028,771.3234287776531,-176.6150291621406,12.507343278686905,-0.13857109526572012,9.984369578019572e-6,1.5056327351493116e-7];
 function logGamma(z:number):number{
@@ -88,4 +88,61 @@ export function welchAnalysis(data:Dataset,groupCol:number,valueCol:number,a:str
  const total=u+v,df=total>0?1/((u/total)**2/(m1.n-1)+(v/total)**2/(m2.n-1)):0;
  const estimate=m1.mean-m2.mean,result=infer(estimate,Math.sqrt(total),df),excluded=data.rows.length-m1.n-m2.n;
  return {method:"welch",p:result?.p??null,excluded,rows:[["Metode","Uji t Welch (dua sisi)"],["Kolom kelompok",data.headers[groupCol]],["Variabel",data.headers[valueCol]],["Kelompok A",a],["Kelompok B",b],["N A",m1.n],["N B",m2.n],["Mean A",m1.mean],["Mean B",m2.mean],["SD A",Math.sqrt(m1.variance)],["SD B",Math.sqrt(m2.variance)],["Selisih A − B",estimate],["Dikeluarkan (termasuk kategori lain)",excluded],...inferRows(result),["Catatan",result?"IK 95% untuk selisih mean.":"SE nol atau terlalu kecil; inferensi t tidak terdefinisi."]],note:"Kelompok harus independen; periksa pencilan dan bentuk distribusi. Welch tidak mensyaratkan varians sama. Kategori lain serta data kosong/tidak valid tidak ikut dihitung."};
+}
+
+export function fUpperTail(f:number,d1:number,d2:number){
+ if(!Number.isFinite(f)||f<0||!Number.isFinite(d1)||!Number.isFinite(d2)||d1<=0||d2<=0)throw Error("Statistik F tidak valid.");
+ return regularizedBeta(d2/(d2+d1*f),d2/2,d1/2);
+}
+export function anovaAnalysis(data:Dataset,groupCol:number,valueCol:number,decimal:DecimalMode):AnalysisResult{
+ checkColumns(data,groupCol,valueCol);
+ const groups=new Map<string,number[]>();let excluded=0;
+ for(const row of data.rows){const label=(row[groupCol]??"").trim(),value=numericValue(row[valueCol]??"",decimal);if(!label||value===undefined){excluded++;continue;}const list=groups.get(label)??[];list.push(value);groups.set(label,list);}
+ if(groups.size<2||groups.size>20)throw Error("ANOVA memerlukan 2–20 kelompok dengan data numerik valid.");
+ const stats=[...groups].map(([label,values])=>({label,...moments(values)}));
+ if(stats.some(g=>g.n<2))throw Error("Setiap kelompok valid memerlukan minimal dua observasi.");
+ const n=stats.reduce((sum,g)=>sum+g.n,0),k=stats.length,mean=stats.reduce((s,g)=>s+g.n*g.mean/n,0);
+ const between=stats.reduce((s,g)=>s+g.n*(g.mean-mean)**2,0),within=stats.reduce((s,g)=>s+(g.n-1)*g.variance,0);
+ const d1=k-1,d2=n-k,msb=between/d1,msw=within/d2,total=between+within;
+ const f=msw>0&&Number.isFinite(msb/msw)?msb/msw:null,p=f===null?null:fUpperTail(f,d1,d2);
+ return {method:"anova",p,excluded,rows:[["Metode","ANOVA satu arah klasik"],["Kelompok",data.headers[groupCol]],["Variabel",data.headers[valueCol]],["N valid",n],["Dikeluarkan",excluded],["Jumlah kelompok",k],["SS antar",between],["SS dalam",within],["df antar",d1],["df dalam",d2],["MS antar",msb],["MS dalam",msw],["F",f],["p omnibus",p],["Eta kuadrat",total>0?between/total:null],...stats.flatMap(g=>[["N · "+g.label,g.n],["Mean · "+g.label,g.mean],["SD · "+g.label,Math.sqrt(g.variance)]] as Cell[][]),["Catatan",f===null?"Varians dalam kelompok nol; inferensi F tidak terdefinisi.":"Uji omnibus tidak menunjukkan kelompok mana yang berbeda."]],
+ note:"Asumsi ANOVA klasik: observasi independen, residual dalam kelompok mendekati normal dan varians antar kelompok serupa. Belum ada post-hoc; periksa desain, distribusi dan pencilan."};
+}
+// QR via twice-reorthogonalized modified Gram–Schmidt on centered, scaled predictors.
+// Reject near-dependent columns rather than using unstable normal-equation inversion.
+export function multipleAnalysis(data:Dataset,predictors:number[],ycol:number,decimal:DecimalMode):AnalysisResult{
+ const p=predictors.length;if(p<2||p>5||new Set(predictors).size!==p)throw Error("Pilih 2–5 prediktor berbeda.");
+ for(const x of predictors)checkColumns(data,x,ycol);
+ const complete=data.rows.flatMap(row=>{const values=[...predictors,ycol].map(i=>numericValue(row[i]??"",decimal));return values.some(v=>v===undefined)?[]:[values as number[]];});
+ const n=complete.length,df=n-p-1;if(df<1)throw Error("Observasi lengkap harus lebih banyak dari jumlah parameter (termasuk intercept).");
+ const means=Array.from({length:p+1},(_,j)=>moments(complete.map(row=>row[j])).mean);
+ const columns=predictors.map((_,j)=>complete.map(row=>row[j]-means[j]));
+ const scales=columns.map(col=>Math.hypot(...col));
+ if(scales.some(v=>!Number.isFinite(v)||v<=0))throw Error("Prediktor konstan atau skala data tidak valid.");
+ const y=complete.map(row=>row[p]-means[p]),sst=y.reduce((s,v)=>s+v*v,0);
+ if(!(sst>0))throw Error("Variabel hasil konstan.");
+ const q:number[][]=[],r=Array.from({length:p},()=>Array<number>(p).fill(0));
+ const dot=(a:number[],b:number[])=>a.reduce((s,v,i)=>s+v*b[i],0);
+ for(let j=0;j<p;j++){
+  const v=columns[j].map(x=>x/scales[j]);
+  for(let pass=0;pass<2;pass++)for(let i=0;i<j;i++){const d=dot(q[i],v);r[i][j]+=d;for(let k=0;k<n;k++)v[k]-=d*q[i][k];}
+  r[j][j]=Math.hypot(...v);
+  if(r[j][j]<1e-8)throw Error("Prediktor kolinear atau hampir kolinear; pilih kombinasi lain.");
+  q.push(v.map(x=>x/r[j][j]));
+ }
+ function solve(b:number[]){const x=Array<number>(p).fill(0);for(let i=p-1;i>=0;i--){let z=b[i];for(let j=i+1;j<p;j++)z-=r[i][j]*x[j];x[i]=z/r[i][i];}return x;}
+ const scaled=solve(q.map(col=>dot(col,y))),beta=scaled.map((v,i)=>v/scales[i]),intercept=means[p]-beta.reduce((s,v,i)=>s+v*means[i],0);
+ if(!Number.isFinite(intercept)||beta.some(v=>!Number.isFinite(v)))throw Error("Koefisien numerik tidak stabil.");
+ let sse=0;for(let i=0;i<n;i++){const residual=y[i]-beta.reduce((s,b,j)=>s+b*columns[j][i],0);sse+=residual*residual;}
+ const r2=Math.max(0,Math.min(1,1-sse/sst)),mse=sse/df,perfect=sse<=Number.EPSILON*sst*16;
+ const f=!perfect&&mse>0?(Math.max(0,sst-sse)/p)/mse:null,prob=f===null?null:fUpperTail(f,p,df);
+ const invCols=Array.from({length:p},(_,j)=>solve(Array.from({length:p},(_,i)=>i===j?1:0)));
+ const rows:Cell[][]=[["Metode","Regresi linear berganda OLS"],["Y",data.headers[ycol]],["N lengkap",n],["Dikeluarkan",data.rows.length-n],["Prediktor",p],["R²",r2],["Adjusted R²",1-(1-r2)*(n-1)/df],["df model",p],["df residual",df],["F model",f],["p model",prob],["Intercept",intercept]];
+ for(let j=0;j<p;j++){
+  const se=perfect?0:Math.sqrt(mse*invCols.reduce((s,col)=>s+col[j]**2,0))/scales[j];
+  const inf=infer(beta[j],se,df),name=data.headers[predictors[j]];
+  rows.push(["B · "+name,beta[j]],["SE · "+name,inf?se:null],["t · "+name,inf?.t??null],["p · "+name,inf?.p??null],["IK 95% bawah · "+name,inf?.lower??null],["IK 95% atas · "+name,inf?.upper??null]);
+ }
+ rows.push(["Catatan",perfect?"Kecocokan hampir sempurna; inferensi residual tidak stabil.":"p model menguji semua slope = 0; p tiap prediktor bersifat kondisional."]);
+ return {method:"multiple",p:prob,excluded:data.rows.length-n,rows,note:"OLS dengan intercept, 2–5 prediktor numerik, complete-case. Periksa linearitas, independensi, homoskedastisitas, normalitas residual, multikolinearitas dan pencilan. Koefisien tidak membuktikan kausalitas."};
 }

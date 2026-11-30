@@ -1,6 +1,6 @@
 import { describe,it,expect } from "vitest";
 import { parseDataset } from "./data-analysis";
-import { linearAnalysis,pairedAnalysis,welchAnalysis,tTwoSided } from "./advanced-analysis";
+import { linearAnalysis,pairedAnalysis,welchAnalysis,tTwoSided,anovaAnalysis,multipleAnalysis } from "./advanced-analysis";
 describe("advanced statistical analysis",()=>{
  const d=parseDataset("x,y\n1,2\n2,1\n3,4\n4,3\n5,6\n6,");
  const metric=(r:ReturnType<typeof linearAnalysis>,key:string)=>r.rows.find(row=>row[0]===key)?.[1];
@@ -31,4 +31,20 @@ describe("advanced statistical analysis",()=>{
   expect(tTwoSided(0,10)).toBe(1);
   expect(tTwoSided(2.2281388519649385,10)).toBeCloseTo(0.05,9);
  });
+});
+
+it("matches scipy one-way ANOVA",()=>{
+ const r=anovaAnalysis(parseDataset("g,v\nA,1\nA,2\nA,3\nB,4\nB,5\nB,6\nC,7\nC,8\nC,9"),0,1,"dot");
+ expect(r.rows.find(row=>row[0]==="F")?.[1]).toBeCloseTo(27,10);
+ expect(r.p).toBeCloseTo(0.001,10);
+});
+it("matches least-squares reference and rejects collinearity",()=>{
+ const d=parseDataset("x,z,y\n1,0,3\n2,1,8\n3,0,7\n4,1,10\n5,0,12\n6,1,15");
+ const r=multipleAnalysis(d,[0,1],2,"dot");
+ expect(r.rows.find(row=>row[0]==="Intercept")?.[1]).toBeCloseTo(1.333333333333,10);
+ expect(r.rows.find(row=>row[0]==="B · x")?.[1]).toBeCloseTo(2,10);
+ expect(r.rows.find(row=>row[0]==="B · z")?.[1]).toBeCloseTo(1.666666666667,10);
+ expect(r.rows.find(row=>row[0]==="R²")?.[1]).toBeCloseTo(0.9692898272552783,10);
+ expect(r.p).toBeCloseTo(0.005381748383426626,10);
+ expect(()=>multipleAnalysis(parseDataset("x,z,y\n1,2,3\n2,4,8\n3,6,7\n4,8,9"),[0,1],2,"dot")).toThrow();
 });
