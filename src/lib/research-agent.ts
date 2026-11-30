@@ -1,11 +1,12 @@
 import { doiUrl, type ResearchWork } from "./research";
 
-export type AgentStage = "planning" | "searching" | "writing" | "checking" | "complete";
+export type AgentStage = "routing" | "planning" | "searching" | "writing" | "checking" | "complete";
 export const AGENT_STAGES: { id: AgentStage; label: string }[] = [
-  { id: "planning", label: "Menyusun kata kunci" },
+  { id: "routing", label: "Memilih agent" },
+  { id: "planning", label: "Merencanakan tugas" },
   { id: "searching", label: "Mencari literatur Crossref" },
   { id: "writing", label: "Menyusun jawaban" },
-  { id: "checking", label: "Memeriksa penanda sumber" },
+  { id: "checking", label: "Memeriksa hasil" },
   { id: "complete", label: "Tugas selesai" },
 ];
 export function validatedQueries(raw: unknown, topic: string): string[] {

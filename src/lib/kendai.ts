@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { FREE_CHAT_MODEL } from "./chat-models";
 import { MAX_DOCUMENT_BASE64, validChatDocument } from "./chat-documents";
+import { AGENT_MODES } from "./agent-orchestrator";
 import { GraduationCap, BookOpen, Search, Presentation, Layers3, Palette } from "lucide-react";
 export const modules = [
   {
@@ -67,6 +68,7 @@ export const modules = [
 export const chatSchema = z.object({
   model: z.string().min(1).max(100).default(FREE_CHAT_MODEL),
   conversationId: z.string().uuid().optional(),
+  agentMode: z.enum(AGENT_MODES).optional(),
   agentTopic: z.string().trim().min(3).max(180).optional(),
   prompt: z.string().trim().min(1).max(12000),
   document: z.object({ filename: z.string().min(1).max(160), base64: z.string().min(1).max(MAX_DOCUMENT_BASE64) }).refine(validChatDocument, "Lampiran tidak valid.").optional(),

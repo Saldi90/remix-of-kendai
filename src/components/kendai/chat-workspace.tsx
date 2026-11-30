@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
 import { AGENT_STAGES, type AgentStage } from "@/lib/research-agent";
+import { AGENT_MODES, AGENTS, resolveAgent, taskMessage, type AgentMode, type Specialist } from "@/lib/agent-orchestrator";
 import { DOCUMENT_ACCEPT, MAX_DOCUMENT_BYTES, documentMime, validChatDocument, documentMessage, type ChatDocument } from "@/lib/chat-documents";
 import { stagePrompt, takePrompt, clearStagedPrompt } from "@/lib/pending-chat";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -73,7 +74,11 @@ function ChatWorkspaceView({ id }: { id?: string }) {
   });
   const [auth, setAuth] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [agentMode, setAgentMode] = useState(false);
+  const [agentMode, setAgentMode] = useState<AgentMode>("auto");
+  const [activeAgent, setActiveAgent] = useState<Specialist | null>(null);
+  const [agentPlan, setAgentPlan] = useState<string[]>([]);
+  const [planFallback, setPlanFallback] = useState(false);
+  const suggestedAgent = resolveAgent(agentMode, prompt);
   const [agentTopic, setAgentTopic] = useState("");
   const [agentStage, setAgentStage] = useState<AgentStage | null>(null);
   const [agentCount, setAgentCount] = useState<number | null>(null);
@@ -134,7 +139,7 @@ function ChatWorkspaceView({ id }: { id?: string }) {
     textarea.current?.focus();
     return () => abort.current?.abort();
   }, []);
-  async function send(text: string, conversationId?: string, attached?: ChatDocument, topic?: string) {
+  async function send(text: string, conversationId?: string, attached?: ChatDocument, topic?: string, mode: AgentMode = "chat") {
     if (!text.trim() || status === "streaming" || status === "submitted") return;
     if (!user) {
       setAuth(true);
@@ -143,11 +148,14 @@ function ChatWorkspaceView({ id }: { id?: string }) {
     setError("");
     setAgentStage(null);
     setAgentCount(null);
+    setActiveAgent(null);
+    setAgentPlan([]);
+    setPlanFallback(false);
     setStatus("submitted");
     const userMessage: UIMessage = {
       id: crypto.randomUUID(),
       role: "user",
-      parts: [{ type: "text", text: documentMessage(topic ? "[Agent Riset: " + topic + "]\n" + text : text, attached) }],
+      parts: [{ type: "text", text: documentMessage(taskMessage(text, mode, topic), attached) }],
     };
     const assistantId = crypto.randomUUID();
     setMessages((previous) => [...previous, userMessage]);
@@ -166,7 +174,7 @@ function ChatWorkspaceView({ id }: { id?: string }) {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, ...(conversationId ? { conversationId } : {}), ...(attached ? { document: attached } : {}), ...(topic ? { agentTopic: topic } : {}) }),
+        body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, agentMode: mode, ...(conversationId ? { conversationId } : {}), ...(attached ? { document: attached } : {}), ...(topic ? { agentTopic: topic } : {}) }),
         signal: control.signal,
       });
       void queryClient.invalidateQueries({ queryKey: ["free-usage", user.id] });
@@ -198,6 +206,8 @@ function ChatWorkspaceView({ id }: { id?: string }) {
             if (event.type === "agent" && AGENT_STAGES.some(stage => stage.id === event.stage)) {
               setAgentStage(event.stage as AgentStage);
               if (typeof event.count === "number") setAgentCount(event.count);
+              if (typeof event.specialist === "string" && Object.prototype.hasOwnProperty.call(AGENTS, event.specialist)) setActiveAgent(event.specialist as Specialist);
+              if (Array.isArray(event.plan)) { setAgentPlan(event.plan.filter((step: unknown): step is string => typeof step === "string").slice(0,5)); setPlanFallback(event.fallback === true); }
             }
             if (event.type === "delta") {
               setStatus("streaming");
@@ -249,9 +259,9 @@ function ChatWorkspaceView({ id }: { id?: string }) {
     if (pending) {
       started.current = true;
       setDocument(pending.document);
-      setAgentMode(!!pending.agentTopic);
+      setAgentMode(pending.agentMode ?? (pending.agentTopic ? "research" : "chat"));
       setAgentTopic(pending.agentTopic ?? "");
-      void send(pending.text, id, pending.document, pending.agentTopic);
+      void send(pending.text, id, pending.document, pending.agentTopic, pending.agentMode ?? (pending.agentTopic ? "research" : "chat"));
     }
   }, [id, user, conversation]);
   useEffect(() => {
@@ -268,16 +278,17 @@ function ChatWorkspaceView({ id }: { id?: string }) {
       setAuth(true);
       return;
     }
-    const topic = agentMode ? agentTopic.trim() : undefined;
-    if (agentMode && (!topic || topic.length < 3)) { setError("Isi topik pencarian publik Agent (minimal 3 karakter)."); return; }
+    const agent = resolveAgent(agentMode, text);
+    const topic = agent === "research" ? agentTopic.trim() : undefined;
+    if (agent === "research" && (!topic || topic.length < 3)) { setError("Isi topik pencarian publik Agent (minimal 3 karakter)."); return; }
     if (id) {
-      await send(text, id, document, topic);
+      await send(text, id, document, topic, agentMode);
       return;
     }
     try {
       setStatus("submitted");
       const created = await create({ data: { prompt: text } });
-      stagePrompt(user.id, created.id, text, document, topic);
+      stagePrompt(user.id, created.id, text, document, topic, agentMode);
       await navigate({ to: "/chat/$id", params: { id: created.id } });
     } catch {
       setStatus("ready");
@@ -392,9 +403,9 @@ function ChatWorkspaceView({ id }: { id?: string }) {
       )}
       {user && <FreeSessionMeter usage={usage} unavailable={usageError} />}
       <input ref={documentInput} type="file" accept={DOCUMENT_ACCEPT} className="hidden" aria-label="Pilih dokumen akademik" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void chooseDocument(file); }} />
-      {agentStage && <div className="kendai-agent-progress" role="status"><Bot className="size-4 text-primary shrink-0" /><div><strong>Agent Riset · {AGENT_STAGES.find(stage => stage.id === agentStage)?.label}</strong>{agentCount !== null && <span> · {agentCount} metadata ditemukan</span>}{!working && agentStage !== "complete" && <span> · belum selesai</span>}</div></div>}
+      {agentStage && <div className="kendai-agent-progress" role="status"><Bot className="size-4 text-primary shrink-0" /><div><strong>{activeAgent ? AGENTS[activeAgent].label : "KendAI Agent"} · {AGENT_STAGES.find(stage => stage.id === agentStage)?.label}</strong>{agentCount !== null && <span> · {agentCount} metadata ditemukan</span>}{!working && agentStage !== "complete" && <span> · belum selesai</span>}{agentPlan.length > 0 && <details className="mt-2"><summary className="cursor-pointer">{planFallback ? "Rencana template" : "Rencana tugas"}</summary><ol className="list-decimal pl-4 space-y-1 mt-1">{agentPlan.map((step,i)=><li key={i}>{step}</li>)}</ol></details>}</div></div>}
       <PromptInput className="kendai-composer" onSubmit={({ text }) => submit(text)}>
-        {agentMode && <PromptInputHeader className="kendai-agent-panel"><label className="field w-full">Topik pencarian publik<input aria-label="Topik pencarian publik Agent" maxLength={180} placeholder="Misalnya: AI dalam pendidikan hukum" value={agentTopic} disabled={working} onChange={e => setAgentTopic(e.target.value)} /></label><p className="text-[10px] text-muted-foreground">Topik ini dikirim ke OpenAI dan kata kunci hasil perencanaan dikirim ke Crossref. Jangan masukkan informasi rahasia. Maksimal dua pencarian per tugas.</p></PromptInputHeader>}
+        {suggestedAgent === "research" && <PromptInputHeader className="kendai-agent-panel"><label className="field w-full">Topik pencarian publik<input aria-label="Topik pencarian publik Agent" maxLength={180} placeholder="Misalnya: AI dalam pendidikan hukum" value={agentTopic} disabled={working} onChange={e => setAgentTopic(e.target.value)} /></label><p className="text-[10px] text-muted-foreground">Topik ini dikirim ke OpenAI dan kata kunci hasil perencanaan dikirim ke Crossref. Jangan masukkan informasi rahasia. Maksimal dua pencarian per tugas.</p></PromptInputHeader>}
         {document && <PromptInputHeader className="kendai-attachment-header">
           <div className="kendai-attachment-chip"><FileText className="size-4 shrink-0 text-primary" /><span className="min-w-0 truncate">{document.filename}</span><Button type="button" size="icon-xs" variant="ghost" aria-label="Hapus lampiran" disabled={working} onClick={() => setDocument(undefined)}><X className="size-3" /></Button></div>
           <span className="text-[10px] text-muted-foreground">Lampiran hanya untuk pesan ini.</span>
@@ -427,11 +438,14 @@ function ChatWorkspaceView({ id }: { id?: string }) {
               <Mic className="size-4 text-muted-foreground" />
             </IconButton>
             <span className="h-4 w-px bg-border mx-1" />
-            <select className="native-select" aria-label="Mode AI" value={agentMode ? "agent" : "chat"} disabled={working || documentBusy} onChange={e => setAgentMode(e.target.value === "agent")}>
+            <select className="native-select" aria-label="Mode AI" value={agentMode} disabled={working || documentBusy} onChange={e => { const value = e.target.value as AgentMode; if (AGENT_MODES.includes(value)) setAgentMode(value); }}>
+              <option value="auto">Auto Agent</option>
               <option value="chat">AI Chat</option>
-              <option value="agent">Agent Riset</option>
-              <option disabled>Academic — segera hadir</option>
-              <option disabled>Teaching — segera hadir</option>
+              <option value="research">Research Agent</option>
+              <option value="academic">Academic Agent</option>
+              <option value="journal">Journal Agent</option>
+              <option value="teaching">Teaching Agent</option>
+              <option value="slides">Slides Agent · Outline</option>
             </select>
             <Button
               type="button"
@@ -473,7 +487,7 @@ function ChatWorkspaceView({ id }: { id?: string }) {
                   ? "Hentikan jawaban"
                   : "Kirim pesan"
               }
-              disabled={documentBusy || ((!prompt.trim() || (agentMode && agentTopic.trim().length < 3)) && status === "ready")}
+              disabled={documentBusy || ((!prompt.trim() || (suggestedAgent === "research" && agentTopic.trim().length < 3)) && status === "ready")}
               onStop={() => abort.current?.abort()}
             >
               {status === "streaming" || status === "submitted" ? undefined : (
