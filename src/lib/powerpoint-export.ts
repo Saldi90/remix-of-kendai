@@ -1,6 +1,6 @@
 import { zip, xml, declaration as d } from "./office-package";
 import { getPptTheme, type PptThemeId } from "./agent-templates";
-import { validateVisual, type SlideVisual, type SlideVisuals, type VisualHint } from "./slide-visuals";
+import { CHART_PALETTE, validateVisual, type SlideVisual, type SlideVisuals, type VisualHint } from "./slide-visuals";
 import { parseVisualHint } from "./auto-slide-visuals";
 
 export type SlideDraft = { title:string; bullets:string[]; visualHint?:VisualHint };
@@ -50,7 +50,31 @@ function picture(v:Extract<SlideVisual,{kind:"image"}>) {
   const x=6500000+Math.round((5200000-w)/2), y=1650000+Math.round((3900000-h)/2);
   return '<p:pic><p:nvPicPr><p:cNvPr id="7" name="Uploaded image"/><p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>';
 }
+function lineSegment(id:number,x1:number,y1:number,x2:number,y2:number,color:string) {
+  const x=Math.min(x1,x2),y=Math.min(y1,y2),w=Math.max(1,Math.abs(x2-x1)),h=Math.max(1,Math.abs(y2-y1));
+  return '<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="'+id+'" name="Data line"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm'+(y2<y1?' flipV="1"':'')+'><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+w+'" cy="'+h+'"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="32000"><a:solidFill><a:srgbClr val="'+color+'"/></a:solidFill></a:ln></p:spPr></p:cxnSp>';
+}
+function advancedChart(v:Extract<SlideVisual,{kind:"chart"}>,t:ReturnType<typeof getPptTheme>) {
+  const source=box(50,6400000,5750000,5400000,500000,["Sumber: "+v.source],1050,t.body);
+  const heading=box(7,6400000,1550000,5350000,350000,[v.unit||"Nilai"],1400,t.title,true);
+  if(v.chartType==="line"){
+    const max=Math.max(...v.rows.map(r=>r.value),1e-12),points=v.rows.map((r,i)=>({x:Math.round(6950000+i*4300000/(v.rows.length-1)),y:Math.round(4950000-r.value/max*2450000)}));
+    return heading+lineSegment(8,6900000,4950000,11400000,4950000,t.body)+points.slice(1).map((p,i)=>lineSegment(10+i,points[i].x,points[i].y,p.x,p.y,t.accent)).join("")+points.map((p,i)=>shape(20+i,"ellipse",p.x-65000,p.y-65000,130000,130000,t.accent)+box(30+i,p.x-350000,Math.max(1950000,p.y-350000),700000,280000,[String(v.rows[i].value)],1000,t.title,true)+box(40+i,p.x-350000,5050000,700000,450000,[v.rows[i].label],950,t.body)).join("")+source;
+  }
+  const sum=v.rows.reduce((s,r)=>s+r.value,0);let angle=0;
+  const cx=8020000,cy=3650000,radius=1450000;
+  // Editable freeform sectors. Exact proportions are calculated from supplied values.
+  const sectors=v.rows.map((row,i)=>{
+    const span=row.value/sum*Math.PI*2,start=angle;angle+=span;if(span<=0)return "";
+    if(span>=Math.PI*2-1e-9)return shape(10+i,"ellipse",cx-radius,cy-radius,2*radius,2*radius,CHART_PALETTE[i]);
+    const n=Math.max(2,Math.ceil(span/(Math.PI/36))),point=(a:number)=>[Math.round(radius+radius*Math.cos(a)),Math.round(radius+radius*Math.sin(a))];
+    const coords=Array.from({length:n+1},(_,j)=>point(start+span*j/n-Math.PI/2));
+    return '<p:sp><p:nvSpPr><p:cNvPr id="'+(10+i)+'" name="Pie sector"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+(cx-radius)+'" y="'+(cy-radius)+'"/><a:ext cx="'+(2*radius)+'" cy="'+(2*radius)+'"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="'+(2*radius)+'" h="'+(2*radius)+'"><a:moveTo><a:pt x="'+radius+'" y="'+radius+'"/></a:moveTo>'+coords.map(([x,y])=>'<a:lnTo><a:pt x="'+x+'" y="'+y+'"/></a:lnTo>').join("")+'<a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val="'+CHART_PALETTE[i]+'"/></a:solidFill><a:ln><a:noFill/></a:ln></p:spPr></p:sp>';
+  }).join("");
+  return heading+sectors+v.rows.map((row,i)=>solidRect(20+i,9700000,2250000+i*485000,160000,160000,CHART_PALETTE[i])+box(30+i,9950000,2180000+i*485000,1850000,450000,[row.label+" · "+(row.value/sum*100).toFixed(1)+"%"],1000,t.body)).join("")+source;
+}
 function chartShapes(v:Extract<SlideVisual,{kind:"chart"}>,t:ReturnType<typeof getPptTheme>) {
+  if(v.chartType==="line"||v.chartType==="pie")return advancedChart(v,t);
   const maximum=Math.max(...v.rows.map(row=>row.value),1e-12),step=Math.min(650000,3800000/v.rows.length);
   return box(7,6400000,1550000,5350000,350000,[v.unit || "Nilai"],1400,t.title,true)+v.rows.map((row,i)=>{
     const y=Math.round(2100000+i*step),w=Math.round(row.value/maximum*3000000),id=10+i*3;
@@ -100,20 +124,29 @@ function diagram(v:Extract<SlideVisual,{kind:"diagram"}>,t:ReturnType<typeof get
     return shape(id,"roundRect",x,top,5200000,h-90000,bg)+shape(id+1,"ellipse",x+180000,top+130000,240000,240000,t.accent)+box(id+2,x+600000,top+95000,4400000,h-190000,[item],1450,t.title);
   }).join("");
 }
-function slideXml(s:SlideDraft,index:number,total:number,themeId:PptThemeId,visual?:SlideVisual) {
+export type SlideTransition="none"|"fade"|"push"|"wipe";
+export type SlideMotion={transition?:SlideTransition;animateContent?:boolean};
+function motionXml(m:SlideMotion){
+ const effect=m.transition==="fade"?'<p:fade/>':m.transition==="push"?'<p:push dir="l"/>':m.transition==="wipe"?'<p:wipe dir="l"/>':"";
+ const transition=effect?'<p:transition spd="med" advClick="1">'+effect+'</p:transition>':"";
+ // A native entrance effect targeting the editable body text shape (id 3).
+ const timing=m.animateContent?'<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3" fill="hold"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:par><p:cTn id="4" presetID="10" presetClass="entr" presetSubtype="0" fill="hold" nodeType="withEffect"><p:stCondLst><p:cond delay="0"/></p:stCondLst><p:childTnLst><p:animEffect transition="in" filter="fade"><p:cBhvr><p:cTn id="5" dur="500"/><p:tgtEl><p:spTgt spid="3"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>':"";
+ return transition+timing;
+}
+function slideXml(s:SlideDraft,index:number,total:number,themeId:PptThemeId,visual:SlideVisual|undefined,motion:SlideMotion) {
   const t=getPptTheme(themeId);
   const accent=t.layout==="top"?solidRect(6,0,0,12192000,120000,t.accent):t.layout==="stripe"?solidRect(6,240000,380000,95000,950000,t.accent):solidRect(6,640000,1400000,10900000,35000,t.accent);
   const visualShapes=visual?.kind==="image"?picture(visual)+box(8,6400000,5700000,5400000,500000,[visual.caption],1050,t.body):visual?.kind==="chart"?chartShapes(visual,t):visual?.kind==="diagram"?diagram(visual,t):visual?.kind==="illustration"?illustration(visual,t):"";
   const titleY=index===0 && visual?.kind==="illustration"?700000:410000;
   const titleSize=index===0?3500:3000;
   const content=accent+box(2,640000,titleY,11000000,950000,[s.title],titleSize,t.title,true)+box(3,660000,index===0?1800000:1520000,visual?5500000:10900000,4400000,s.bullets.map(b=>"• "+b),visual?1850:2100,t.body)+visualShapes+box(4,660000,6350000,9500000,300000,["KendAI  |  Draf akademik — tinjau sumber"],1100,t.accent)+box(5,11000000,6350000,650000,300000,[String(index+1)+" / "+total],1100,t.accent);
-  return d+'<p:sld'+ns+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="'+t.bg+'"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+content+'</p:spTree></p:cSld>'+override+'</p:sld>';
+  return d+'<p:sld'+ns+'><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val="'+t.bg+'"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>'+group+content+'</p:spTree></p:cSld>'+override+motionXml(motion)+'</p:sld>';
 }
 const colors=[["dk1","000000"],["lt1","FFFFFF"],["dk2","0B1425"],["lt2","E2E8F0"],["accent1","22D3EE"],["accent2","818CF8"],["accent3","34D399"],["accent4","FBBF24"],["accent5","A78BFA"],["accent6","60A5FA"],["hlink","2563EB"],["folHlink","7C3AED"]];
 const solid='<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>';
 const font=(name:string)=>'<a:'+name+'><a:latin typeface="Arial"/><a:ea typeface=""/><a:cs typeface=""/></a:'+name+'>';
 const theme=d+'<a:theme xmlns:a="'+a+'" name="KendAI"><a:themeElements><a:clrScheme name="KendAI">'+colors.map(([key,val])=>'<a:'+key+'><a:srgbClr val="'+val+'"/></a:'+key+'>').join("")+'</a:clrScheme><a:fontScheme name="Arial">'+font("majorFont")+font("minorFont")+'</a:fontScheme><a:fmtScheme name="KendAI"><a:fillStyleLst>'+solid.repeat(3)+'</a:fillStyleLst><a:lnStyleLst>'+[9525,25400,38100].map(w=>'<a:ln w="'+w+'">'+solid+'<a:prstDash val="solid"/></a:ln>').join("")+'</a:lnStyleLst><a:effectStyleLst>'+'<a:effectStyle><a:effectLst/></a:effectStyle>'.repeat(3)+'</a:effectStyleLst><a:bgFillStyleLst>'+solid.repeat(3)+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
-export function buildPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai",visuals:SlideVisuals={}):Uint8Array<ArrayBuffer> {
+export function buildPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai",visuals:SlideVisuals={},motion:SlideMotion={}):Uint8Array<ArrayBuffer> {
   if(!Array.isArray(slides)||slides.length<1||slides.length>12||slides.some(s=>!s.title.trim()||s.title.length>100||!s.bullets.length||s.bullets.length>5||s.bullets.some(b=>!b.trim()||b.length>140)))throw Error("Struktur slide belum valid.");
   for(const [key,v] of Object.entries(visuals)){if(!/^\d+$/.test(key)||Number(key)>=slides.length)throw Error("Slide visual tidak valid.");validateVisual(v);}
   const parts:{name:string;text:string|Uint8Array}[]=[];
@@ -131,13 +164,13 @@ export function buildPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai",
   slides.forEach((s,i)=>{
     const visual=visuals[i], relations:[string,string,string][]=[["rId1","slideLayout","../slideLayouts/slideLayout1.xml"]];
     if(visual?.kind==="image"){const name="image"+(i+1)+".png";put("ppt/media/"+name,visual.bytes);relations.push(["rId2","image","../media/"+name]);}
-    put("ppt/slides/slide"+(i+1)+".xml",slideXml(s,i,slides.length,themeId,visual));
+    put("ppt/slides/slide"+(i+1)+".xml",slideXml(s,i,slides.length,themeId,visual,motion));
     put("ppt/slides/_rels/slide"+(i+1)+".xml.rels",rel(relations));
   });
   return zip(parts);
 }
-export function downloadPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai",visuals:SlideVisuals={}) {
-  const bytes=buildPowerPoint(slides,themeId,visuals);
+export function downloadPowerPoint(slides:SlideDraft[],themeId:PptThemeId="kendai",visuals:SlideVisuals={},motion:SlideMotion={}) {
+  const bytes=buildPowerPoint(slides,themeId,visuals,motion);
   const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
   const link=document.createElement("a");link.href=url;link.download="kendai-presentasi.pptx";
   try { link.click(); } finally {setTimeout(()=>URL.revokeObjectURL(url),1000);}

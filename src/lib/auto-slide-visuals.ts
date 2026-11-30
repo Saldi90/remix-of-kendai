@@ -12,16 +12,18 @@ export function chartFromUserTask(task:string):SlideChart|undefined {
   if(marker<0)return undefined;
   const rows:string[]=[];
   let source="",unit="";
+  let chartType:SlideChart["chartType"];
   for(const line of lines.slice(marker+1)){
     const v=line.trim();
     if(!v)continue;
     const s=/^Sumber(?: data)?:\s*(.+)$/i.exec(v),u=/^Satuan:\s*(.+)$/i.exec(v);
     if(s){if(source)return undefined;source=s[1];continue;}
     if(u){unit=u[1];continue;}
+    const type=/^Jenis grafik:\s*(bar|line|pie)$/i.exec(v);if(type){chartType=type[1].toLowerCase() as SlideChart["chartType"];continue;}
     if(v.includes(";")){rows.push(v);continue;}
     break;
   }
-  try{const chart:SlideChart={kind:"chart",rows:parseChartRows(rows.join("\n")),source,unit};validateVisual(chart);return chart;}catch{return undefined;}
+  try{const chart:SlideChart={kind:"chart",rows:parseChartRows(rows.join("\n")),source,unit,chartType};validateVisual(chart);return chart;}catch{return undefined;}
 }
 export function inferVisual(slide:SlideDraft):VisualHint {
   if(slide.visualHint)return slide.visualHint;

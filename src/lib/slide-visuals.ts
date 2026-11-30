@@ -1,5 +1,8 @@
 export type ChartRow = { label:string; value:number };
-export type SlideChart = { kind:"chart"; rows:ChartRow[]; source:string; unit:string };
+export const CHART_TYPES = ["bar","line","pie"] as const;
+export type ChartType = typeof CHART_TYPES[number];
+export type SlideChart = { kind:"chart"; rows:ChartRow[]; source:string; unit:string; chartType?:ChartType };
+export const CHART_PALETTE = ["2563EB","0D9488","D97706","9333EA","DB2777","64748B"];
 export type SlideImage = { kind:"image"; bytes:Uint8Array; width:number; height:number; caption:string };
 export const ILLUSTRATION_KINDS = ["education","research","data","technology","law","health","environment","general"] as const;
 export type IllustrationKind = typeof ILLUSTRATION_KINDS[number];
@@ -24,6 +27,8 @@ export function parseChartRows(input:string):ChartRow[] {
 export function validateVisual(v:SlideVisual) {
   if(v.kind==="chart") {
     if(!v.source.trim()||v.source.length>180||v.unit.length>30||v.rows.length<2||v.rows.length>6||new Set(v.rows.map(r=>r.label)).size!==v.rows.length||v.rows.some(r=>!r.label.trim()||r.label.length>35||!Number.isFinite(r.value)||r.value<0||r.value>1e12))throw Error("Data atau sumber grafik tidak valid.");
+    if(v.chartType && !CHART_TYPES.includes(v.chartType))throw Error("Jenis grafik tidak valid.");
+    if(v.chartType==="pie" && !v.rows.some(r=>r.value>0))throw Error("Pie chart membutuhkan total positif.");
   } else if(v.kind==="diagram") {
     if(v.items.length<2||v.items.length>5||v.items.some(item=>!item.trim()||item.length>140))throw Error("Diagram belum valid.");
   } else if(v.kind==="illustration") {

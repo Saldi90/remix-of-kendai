@@ -39,3 +39,13 @@ it("selects visual hints and avoids fabricated data",()=>{
  const bytes=buildPowerPoint(slides,"kendai",visuals);
  expect(new TextDecoder().decode(bytes)).toContain("Concept illustration");
 });
+
+it("exports line, pie, transitions and animation markup",()=>{
+ const slides=[{title:"Data",bullets:["Bukti"]}];
+ const base={kind:"chart" as const,rows:[{label:"A",value:10},{label:"B",value:20}],source:"Data pengguna",unit:"orang"};
+ const line=new TextDecoder().decode(buildPowerPoint(slides,"kendai",{0:{...base,chartType:"line"}},{transition:"fade",animateContent:true}));
+ expect(line).toContain('name="Data line"');expect(line).toContain("<p:fade/>");expect(line).toContain("<p:animEffect");
+ const pie=new TextDecoder().decode(buildPowerPoint(slides,"kendai",{0:{...base,chartType:"pie"}}));
+ expect(pie).toContain("Pie sector");expect(pie).toContain("33.3%");
+ expect(()=>buildPowerPoint(slides,"kendai",{0:{...base,chartType:"pie",rows:[{label:"A",value:0},{label:"B",value:0}]}})).toThrow();
+});
