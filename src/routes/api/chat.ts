@@ -78,9 +78,9 @@ export const Route = createFileRoute("/api/chat")({
         try {
           const usage = await readFreeUsage(identity.user.id);
           if (!usage.allowed)
-            return Response.json({ error: "50 kredit Free hari ini habis. Kredit diperbarui pukul 00.00 WITA.", usage }, { status: 429 });
+            return Response.json({ code: "CREDITS_EXHAUSTED", error: "50 kredit Free hari ini habis. Kredit diperbarui pukul 00.00 WITA.", usage }, { status: 429 });
         } catch {
-          return Response.json({ error: "Kuota Free belum dapat diverifikasi. Silakan coba lagi." }, { status: 503 });
+          return Response.json({ code: "CREDITS_UNAVAILABLE", error: "Saldo kredit belum dapat diverifikasi. Silakan coba lagi." }, { status: 503 });
         }
         const claim = await db.rpc("claim_chat_request", { _model: FREE_CHAT_MODEL });
         if (claim.error || !claim.data)
@@ -98,11 +98,11 @@ export const Route = createFileRoute("/api/chat")({
           const after = await readFreeUsage(identity.user.id, now);
           if (!before.allowed || after.requestCount > after.creditsTotal || after.requestCount !== before.requestCount + 1) {
             await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
-            return Response.json({ error: "Kuota kredit Free habis atau ada permintaan bersamaan. Coba kembali setelah reset 00.00 WITA.", usage: after }, { status: 429 });
+            return Response.json({ code: !after.allowed ? "CREDITS_EXHAUSTED" : "REQUEST_CONFLICT", error: !after.allowed ? "Kredit Free hari ini habis. Kredit diperbarui pukul 00.00 WITA." : "Ada permintaan bersamaan. Periksa saldo dan coba lagi.", usage: after }, { status: 429 });
           }
         } catch {
           await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
-          return Response.json({ error: "Kuota Free belum dapat diverifikasi." }, { status: 503 });
+          return Response.json({ code: "CREDITS_UNAVAILABLE", error: "Saldo kredit belum dapat diverifikasi. Silakan coba lagi." }, { status: 503 });
         }
         let deadline: ReturnType<typeof setTimeout> | undefined;
         try {

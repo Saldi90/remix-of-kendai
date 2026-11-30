@@ -16,3 +16,14 @@ export function calculateFreeUsage(timestamps: string[], now: number) {
   return { creditsTotal: FREE_DAILY_CREDITS, creditsUsed: Math.min(FREE_DAILY_CREDITS, used), creditsRemaining, requestCount: count, resetAt, serverNow: now, allowed: creditsRemaining >= FREE_REQUEST_COST };
 }
 export type FreeUsage = ReturnType<typeof calculateFreeUsage>;
+
+export type CreditState = "guest" | "loading" | "unavailable" | "exhausted" | "low" | "available";
+export const CREDIT_EXHAUSTED_MESSAGE = "Kredit Free hari ini habis. Anda akan mendapatkan 50 kredit baru pukul 00.00 WITA.";
+export const CREDIT_UNAVAILABLE_MESSAGE = "Saldo kredit belum dapat diverifikasi. Periksa koneksi dan coba lagi. Permintaan AI belum dapat dikirim.";
+export function creditState(signedIn:boolean,usage:FreeUsage|undefined,failed:boolean):CreditState {
+  if(!signedIn)return "guest";
+  if(failed)return "unavailable";
+  if(!usage)return "loading";
+  if(!usage.allowed || usage.creditsRemaining < FREE_REQUEST_COST)return "exhausted";
+  return usage.creditsRemaining<=5?"low":"available";
+}

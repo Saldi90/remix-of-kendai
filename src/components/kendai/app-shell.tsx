@@ -35,7 +35,8 @@ import { useAccount } from "./account-context";
 import { AccountDialog } from "./account-dialog";
 import { listConversations } from "@/lib/account.functions";
 import { getFreeUsage } from "@/lib/chat.functions";
-import { FREE_DAILY_CREDITS } from "@/lib/free-usage";
+import { FREE_DAILY_CREDITS, creditState, CREDIT_EXHAUSTED_MESSAGE, CREDIT_UNAVAILABLE_MESSAGE } from "@/lib/free-usage";
+import { FreeSessionMeter } from "./free-session-meter";
 import { nextTheme } from "@/lib/appearance";
 import { toast } from "sonner";
 import { DEFAULT_SIDEBAR_OPEN } from "@/lib/kendai";
@@ -72,7 +73,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const loadHistory = useServerFn(listConversations);
   const loadUsage = useServerFn(getFreeUsage);
-  const { data: freeUsage, isError: usageError } = useQuery({ queryKey: ["free-usage", user?.id], queryFn: () => loadUsage(), enabled: !!user && (sidebar || info === "billing"), refetchInterval: 30_000, retry: 1 });
+  const { data: freeUsage, isError: usageError, isFetching: usageChecking, refetch: retryUsage } = useQuery({ queryKey: ["free-usage", user?.id], queryFn: () => loadUsage(), enabled: !!user, refetchInterval: 30_000, retry: 1 });
+  const credits = creditState(!!user,freeUsage,usageError);
+  const creditAttention = credits === "exhausted" || credits === "unavailable" || credits === "low";
   const dailyBalance = user && !usageError ? freeUsage?.creditsRemaining : undefined;
   const { data: history } = useQuery({
     queryKey: ["conversations", user?.id],
@@ -157,8 +160,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ArrowUpRight className="upgrade-cta-arrow" aria-hidden="true" />
             </Button>
             <div className="desktop-only">
-              <IconButton label="Notifikasi" onClick={() => setInfo("notifications")}>
-                <Bell className="size-4" />
+              <IconButton label={creditAttention ? "Notifikasi kredit belum dibaca" : "Notifikasi"} onClick={() => setInfo("notifications")}>
+                <span className="relative"><Bell className="size-4" />{creditAttention&&<span className="credit-notification-dot" data-state={credits} aria-hidden="true"/>}</span>
               </IconButton>
             </div>
             <IconButton label="Ganti tampilan" onClick={() => void toggleTheme()}>
@@ -196,14 +199,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <span className="brand-name">
                     Kend<span>AI</span>
                   </span>
-                  <button type="button" className="sidebar-credit-chip" title="Sisa kredit Free hari ini" aria-label={`Sisa kredit Free hari ini: ${dailyBalance ?? "belum tersedia"}`} onClick={() => {
+                  <button type="button" className="sidebar-credit-chip" data-state={credits} title={credits === "exhausted" ? CREDIT_EXHAUSTED_MESSAGE : credits === "unavailable" ? CREDIT_UNAVAILABLE_MESSAGE : "Sisa kredit Free hari ini"} aria-label={`Sisa kredit Free hari ini: ${dailyBalance ?? "belum tersedia"}`} onClick={() => {
                     setSidebar(false);
                     if (user) setInfo("billing");
                     else open("login");
                   }}>
                     <Zap className="size-3 shrink-0" aria-hidden="true" />
-                    <span>{dailyBalance ?? "—"}</span>
-                    <span className="sidebar-credit-unit">Credit</span>
+                    <span>{credits === "unavailable" ? "N/A" : dailyBalance ?? "—"}</span>
+                    <span className="sidebar-credit-unit">{credits === "exhausted" ? "Habis" : "Credit"}</span>
                   </button>
                 </div>
                 <IconButton label="Tutup menu" onClick={() => setSidebar(false)}>
@@ -303,14 +306,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             <DialogDescription>
               {info === "billing"
                 ? "Paket Free memberikan 50 kredit setiap hari. Satu permintaan AI yang tercatat menggunakan satu kredit, termasuk permintaan gagal atau dibatalkan. Reset pukul 00.00 WITA; sisa kredit tidak diakumulasi. Pembayaran dan top up belum aktif."
-                : "Belum ada notifikasi baru."}
+                : credits === "exhausted" ? CREDIT_EXHAUSTED_MESSAGE : credits === "unavailable" ? CREDIT_UNAVAILABLE_MESSAGE : credits === "low" ? "Kredit harian Anda hampir habis." : credits === "loading" ? "Memeriksa saldo kredit…" : "Belum ada notifikasi baru."}
             </DialogDescription>
-            {info === "billing" && (
-              <div className="flex items-center gap-2 text-sm text-primary">
-                <Zap className="size-4" />
-                {dailyBalance ?? "—"} / {FREE_DAILY_CREDITS} kredit Free tersisa
-              </div>
-            )}
+            {user && (info === "billing" || info === "notifications") && <FreeSessionMeter usage={freeUsage} unavailable={usageError} checking={usageChecking} onRetry={()=>void retryUsage()}/>}
+            {!user && info === "billing" && <p className="text-xs text-muted-foreground">Masuk untuk memeriksa saldo {FREE_DAILY_CREDITS} kredit harian Anda.</p>}
           </DialogContent>
         </Dialog>
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateFreeUsage, freeDayBounds, FREE_DAILY_CREDITS } from "./free-usage";
+import { calculateFreeUsage, freeDayBounds, FREE_DAILY_CREDITS, creditState } from "./free-usage";
 const start = Date.parse("2026-11-30T00:00:00+08:00");
 const stamp = (offset: number) => new Date(start + offset).toISOString();
 describe("account-wide daily free credits", () => {
@@ -17,4 +17,16 @@ describe("account-wide daily free credits", () => {
     expect(calculateFreeUsage([new Date(reset-1).toISOString()],reset-1).creditsRemaining).toBe(49);
   });
   it("ignores invalid and out-of-day timestamps",()=>expect(calculateFreeUsage(["invalid",stamp(-1),stamp(86400000)],start).creditsRemaining).toBe(50));
+});
+
+it("distinguishes guest, loading, unavailable, low and exhausted balances",()=>{
+ const full=calculateFreeUsage([],start);
+ const low=calculateFreeUsage(Array.from({length:45},(_,i)=>stamp(i)),start+1000);
+ const empty=calculateFreeUsage(Array.from({length:50},(_,i)=>stamp(i)),start+1000);
+ expect(creditState(false,empty,false)).toBe("guest");
+ expect(creditState(true,undefined,false)).toBe("loading");
+ expect(creditState(true,empty,true)).toBe("unavailable");
+ expect(creditState(true,full,false)).toBe("available");
+ expect(creditState(true,low,false)).toBe("low");
+ expect(creditState(true,empty,false)).toBe("exhausted");
 });

@@ -61,6 +61,7 @@ import { IconButton } from "./app-shell";
 import { ModuleGrid } from "./module-grid";
 import { createConversation, loadConversation, getFreeUsage } from "@/lib/chat.functions";
 import { FreeSessionMeter } from "./free-session-meter";
+import { creditState, CREDIT_EXHAUSTED_MESSAGE, CREDIT_UNAVAILABLE_MESSAGE } from "@/lib/free-usage";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import logo from "@/assets/kendai-anoa.png.asset.json";
@@ -75,9 +76,16 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
   const create = useServerFn(createConversation);
   const load = useServerFn(loadConversation);
   const loadUsage = useServerFn(getFreeUsage);
-  const { data: usage, isError: usageError } = useQuery({
+  const { data: usage, isError: usageError, isFetching: usageChecking, refetch: retryUsage } = useQuery({
     queryKey: ["free-usage", user?.id], queryFn: () => loadUsage(), enabled: !!user, refetchInterval: 30_000, retry: 1,
   });
+  const credits = creditState(!!user,usage,usageError);
+  const creditBlocked = credits === "loading" || credits === "unavailable" || credits === "exhausted";
+  const lastCreditState = useRef(credits);
+  useEffect(() => {
+    if (credits === "exhausted" && (lastCreditState.current === "available" || lastCreditState.current === "low")) toast.error("Kredit Anda habis", { id: "kendai-credits-exhausted", description: CREDIT_EXHAUSTED_MESSAGE });
+    lastCreditState.current = credits;
+  }, [credits]);
   const [auth, setAuth] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [agentMode, setAgentMode] = useState<AgentMode>(initialMode);
@@ -189,6 +197,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
       if (!response.ok) {
         setMessages(previous => previous.filter(m => m.id !== userMessage.id));
         const body = await response.json();
+        if (body.code === "CREDITS_EXHAUSTED") toast.error("Kredit Anda habis", { id: "kendai-credits-exhausted", description: CREDIT_EXHAUSTED_MESSAGE });
+        else if (body.code === "CREDITS_UNAVAILABLE") toast.error("Saldo kredit tidak tersedia", { description: CREDIT_UNAVAILABLE_MESSAGE });
         throw new Error(typeof body.error === "string" ? body.error : "AI belum tersedia.");
       }
       if (!response.body) throw new Error("Respons tidak tersedia.");
@@ -285,6 +295,11 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
     if (working || documentBusy || !text.trim()) return;
     if (!user) {
       setAuth(true);
+      return;
+    }
+    if (creditBlocked) {
+      const message = credits === "exhausted" ? CREDIT_EXHAUSTED_MESSAGE : credits === "loading" ? "Saldo kredit sedang diperiksa." : CREDIT_UNAVAILABLE_MESSAGE;
+      setError(message);
       return;
     }
     const agent = resolveAgent(agentMode, text);
@@ -428,7 +443,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           </section>
         </>
       )}
-      {user && <FreeSessionMeter usage={usage} unavailable={usageError} />}
+      {user && <FreeSessionMeter usage={usage} unavailable={usageError} checking={usageChecking} onRetry={()=>{setError("");void retryUsage();}} />}
       <input ref={documentInput} type="file" accept={DOCUMENT_ACCEPT} className="hidden" aria-label="Pilih dokumen akademik" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void chooseDocument(file); }} />
       {agentStage && <div className="kendai-agent-progress" role="status"><Bot className="size-4 text-primary shrink-0" /><div><strong>{activeAgent ? AGENTS[activeAgent].label : "KendAI Agent"} · {AGENT_STAGES.find(stage => stage.id === agentStage)?.label}</strong>{agentCount !== null && <span> · {agentCount} metadata ditemukan</span>}{!working && agentStage !== "complete" && <span> · belum selesai</span>}{agentPlan.length > 0 && <details className="mt-2"><summary className="cursor-pointer">{planFallback ? "Rencana template" : "Rencana tugas"}</summary><ol className="list-decimal pl-4 space-y-1 mt-1">{agentPlan.map((step,i)=><li key={i}>{step}</li>)}</ol></details>}</div></div>}
       <PromptInput className="kendai-composer" onSubmit={({ text }) => submit(text)}>
@@ -523,7 +538,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                   ? "Hentikan jawaban"
                   : "Kirim pesan"
               }
-              disabled={documentBusy || ((!prompt.trim() || (suggestedAgent === "research" && agentTopic.trim().length < 3)) && status === "ready")}
+              disabled={documentBusy || ((!prompt.trim() || creditBlocked || (suggestedAgent === "research" && agentTopic.trim().length < 3)) && status === "ready")}
               onStop={() => abort.current?.abort()}
             >
               {status === "streaming" || status === "submitted" ? undefined : (
