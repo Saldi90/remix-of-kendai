@@ -908,3 +908,64 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Orbiting light on the actual chat input card, not its surrounding form. */
+@property --kendai-composer-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.kendai-composer > [data-slot="input-group"] {
+  border-radius: 14px;
+  border: 1px solid color-mix(in oklch, var(--blue) 45%, var(--border));
+  background: var(--gradient-panel);
+  box-shadow: 0 0 14px rgb(59 130 246 / 12%);
+}
+@supports (background: conic-gradient(from 0deg, #3b82f6, #a855f7)) {
+  .kendai-composer > [data-slot="input-group"] {
+    --kendai-composer-angle: 0deg;
+    border: 1.5px solid transparent;
+    background:
+      var(--gradient-panel) padding-box,
+      conic-gradient(
+        from var(--kendai-composer-angle),
+        #3b82f6 0deg,
+        #22d3ee 18deg,
+        #e0f2fe 34deg,
+        #a855f7 52deg,
+        color-mix(in oklch, var(--blue) 26%, var(--border)) 90deg,
+        color-mix(in oklch, var(--violet) 24%, var(--border)) 270deg,
+        #6366f1 330deg,
+        #3b82f6 360deg
+      ) border-box;
+    animation: kendai-composer-orbit 6s linear infinite;
+  }
+  .kendai-composer > [data-slot="input-group"]:focus-within {
+    box-shadow: 0 0 18px rgb(59 130 246 / 28%), 0 0 24px rgb(168 85 247 / 16%);
+  }
+  :root[data-animation="Ultra"] .kendai-composer > [data-slot="input-group"] {
+    animation-duration: 3.5s;
+    box-shadow: 0 0 18px rgb(59 130 246 / 26%), 0 0 26px rgb(168 85 247 / 20%);
+  }
+  :root[data-animation="Lite"] .kendai-composer > [data-slot="input-group"],
+  :root[data-animation="Static"] .kendai-composer > [data-slot="input-group"] {
+    animation: none;
+    border-color: transparent;
+    background:
+      var(--gradient-panel) padding-box,
+      linear-gradient(120deg, #3b82f6, #a855f7) border-box;
+    box-shadow: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .kendai-composer > [data-slot="input-group"] {
+      animation: none !important;
+      background:
+        var(--gradient-panel) padding-box,
+        linear-gradient(120deg, #3b82f6, #a855f7) border-box;
+      box-shadow: none;
+    }
+  }
+}
+@keyframes kendai-composer-orbit {
+  to { --kendai-composer-angle: 360deg; }
+}
