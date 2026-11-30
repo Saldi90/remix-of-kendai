@@ -39,5 +39,5 @@ export function publicModelChoices(config:AIConfig,providers:ApprovedProvider[])
  return result;
 }
 
-export const providerInput=z.object({id:providerId.exclude(["openai"]),label:z.string().trim().min(1).max(50),baseUrl:z.string().max(250),protocol:protocolId,apiKey:z.string().min(1).max(4096),approvedModels:z.array(discoveredModelId).max(300),freeModels:z.array(discoveredModelId).max(300)}).strict();
+export const providerInput=z.object({id:providerId.exclude(["openai"]),label:z.string().trim().min(1).max(50),baseUrl:z.string().max(250),protocol:protocolId,apiKey:z.string().trim().min(1).max(4096).refine(v=>!/[\u0000-\u001f\u007f]/.test(v)),approvedModels:z.array(discoveredModelId).max(300),freeModels:z.array(discoveredModelId).max(300)}).strict();
 export type ProviderInput=z.infer<typeof providerInput>;

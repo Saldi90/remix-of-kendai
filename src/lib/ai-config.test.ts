@@ -23,3 +23,12 @@ describe("multi-provider catalog",()=>{
 
 // A revoked route must not poison the default configuration.
 it("loads revoked routes without making them selectable",()=>{const raw={...DEFAULT_AI_CONFIG,routes:[{id:"a1234567-1234-4234-9234-123456789abc",provider:"gateway" as const,baseUrl:"https://example.com/v1",model:"extra/model",tier:"Free" as const,enabled:true}]};const c=validateApprovedConfig(raw,[p],false);expect(publicModelChoices(c,[p]).length).toBe(1);});
+
+import {providerInput} from "./ai-config";
+it("rejects empty credentials and invalid provider slots",()=>{
+ const good={id:"gateway2",label:"OpenAI Compatible",baseUrl:"https://example.com/v1",protocol:"chat_completions",apiKey:"test-placeholder",approvedModels:[],freeModels:[]};
+ expect(providerInput.safeParse(good).success).toBe(true);
+ expect(providerInput.safeParse({...good,apiKey:"  "}).success).toBe(false);
+ expect(providerInput.safeParse({...good,apiKey:"bad\nkey"}).success).toBe(false);
+ expect(providerInput.safeParse({...good,id:"openai"}).success).toBe(false);
+});
