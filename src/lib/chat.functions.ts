@@ -29,3 +29,24 @@ export const loadConversation = createServerFn({ method: "GET" })
       messages: result.data.messages.sort((a, b) => a.created_at.localeCompare(b.created_at)),
     };
   });
+
+export const getFreeUsage = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { readFreeUsage } = await import("./free-usage.server");
+    return readFreeUsage(context.userId);
+  });
+
+export const renameConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator(z.object({ id: z.string().uuid(), title: z.string().trim().min(1).max(100) }))
+  .handler(async ({ context, data }) => {
+    const result = await context.supabase.from("conversations")
+      .update({ title: data.title })
+      .eq("id", data.id)
+      .eq("user_id", context.userId)
+      .select("id,title")
+      .single();
+    if (result.error) throw new Error("Judul percakapan belum berhasil diubah.");
+    return result.data;
+  });

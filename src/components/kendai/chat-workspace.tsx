@@ -44,7 +44,8 @@ import { useAccount } from "./account-context";
 import { AccountDialog } from "./account-dialog";
 import { IconButton } from "./app-shell";
 import { ModuleGrid } from "./module-grid";
-import { createConversation, loadConversation } from "@/lib/chat.functions";
+import { createConversation, loadConversation, getFreeUsage } from "@/lib/chat.functions";
+import { FreeSessionMeter } from "./free-session-meter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import logo from "@/assets/kendai-anoa.png.asset.json";
@@ -54,6 +55,10 @@ export function ChatWorkspace({ id }: { id?: string }) {
   const queryClient = useQueryClient();
   const create = useServerFn(createConversation);
   const load = useServerFn(loadConversation);
+  const loadUsage = useServerFn(getFreeUsage);
+  const { data: usage, isError: usageError } = useQuery({
+    queryKey: ["free-usage", user?.id], queryFn: () => loadUsage(), enabled: !!user, refetchInterval: 30_000, retry: 1,
+  });
   const [auth, setAuth] = useState(false);
   const [prompt, setPrompt] = useState("");
   const [messages, setMessages] = useState<UIMessage[]>([]);
@@ -115,6 +120,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
         body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, ...(conversationId ? { conversationId } : {}) }),
         signal: control.signal,
       });
+      void queryClient.invalidateQueries({ queryKey: ["free-usage", user.id] });
       if (!response.ok) {
         const body = await response.json();
         throw new Error(typeof body.error === "string" ? body.error : "AI belum tersedia.");
@@ -175,6 +181,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
         setPrompt(text);
       }
     } finally {
+      void queryClient.invalidateQueries({ queryKey: ["free-usage", user.id] });
       setStatus("ready");
       textarea.current?.focus();
       abort.current = null;
@@ -319,6 +326,7 @@ export function ChatWorkspace({ id }: { id?: string }) {
           </section>
         </>
       )}
+      {user && <FreeSessionMeter usage={usage} unavailable={usageError} />}
       <PromptInput className="kendai-composer" onSubmit={({ text }) => submit(text)}>
         <PromptInputTextarea
           ref={textarea}

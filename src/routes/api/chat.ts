@@ -59,6 +59,14 @@ export const Route = createFileRoute("/api/chat")({
           if (owned.error)
             return Response.json({ error: "Percakapan tidak ditemukan." }, { status: 404 });
         }
+        const { readFreeUsage } = await import("@/lib/free-usage.server");
+        try {
+          const usage = await readFreeUsage(identity.user.id);
+          if (!usage.allowed)
+            return Response.json({ error: "Kuota tiga sesi Free hari ini habis. Coba lagi setelah pukul 00.00 WITA.", usage }, { status: 429 });
+        } catch {
+          return Response.json({ error: "Kuota Free belum dapat diverifikasi. Silakan coba lagi." }, { status: 503 });
+        }
         const claim = await db.rpc("claim_chat_request", { _model: FREE_CHAT_MODEL });
         if (claim.error || !claim.data)
           return Response.json(
@@ -69,6 +77,21 @@ export const Route = createFileRoute("/api/chat")({
             { status: 429 },
           );
         const requestId = claim.data;
+        let expiresAt: number;
+        try {
+          const now = Date.now();
+          const before = await readFreeUsage(identity.user.id, now, requestId);
+          const after = await readFreeUsage(identity.user.id, now);
+          if (!before.allowed || after.endsAt === null) {
+            await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
+            return Response.json({ error: "Kuota sesi Free telah habis. Silakan coba lagi.", usage: after }, { status: 429 });
+          }
+          expiresAt = after.endsAt;
+        } catch {
+          await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
+          return Response.json({ error: "Kuota Free belum dapat diverifikasi." }, { status: 503 });
+        }
+        let deadline: ReturnType<typeof setTimeout> | undefined;
         try {
           if (!id) {
             const created = await db
@@ -102,6 +125,10 @@ export const Route = createFileRoute("/api/chat")({
             .eq("id", identity.user.id)
             .single();
           const controller = new AbortController();
+          const remaining = expiresAt - Date.now();
+          if (remaining <= 0) throw new Error("Free session expired");
+          deadline = setTimeout(() => controller.abort(), remaining);
+          if (request.signal.aborted) controller.abort();
           request.signal.addEventListener("abort", () => controller.abort(), { once: true });
           const ai = await streamFreeChat(openAIKey,
             {
@@ -164,13 +191,16 @@ export const Route = createFileRoute("/api/chat")({
                   _id: requestId,
                   _status: controller.signal.aborted ? "cancelled" : "failed",
                 });
-                if (!controller.signal.aborted)
+                if (Date.now() >= expiresAt && !closed) {
+                  emit({ type: "error", message: "Waktu sesi Free berakhir. Anda dapat memulai sesi berikutnya jika masih tersedia." });
+                } else if (!controller.signal.aborted)
                   emit({
                     type: "error",
                     message:
                       "Respons belum berhasil diselesaikan atau disimpan. Teks sementara tetap tersedia; silakan coba lagi.",
                   });
               } finally {
+                clearTimeout(deadline);
                 if (!closed) {
                   closed = true;
                   sink.close();
@@ -179,6 +209,7 @@ export const Route = createFileRoute("/api/chat")({
             },
             cancel() {
               closed = true;
+              clearTimeout(deadline);
               controller.abort();
             },
           });
@@ -190,6 +221,7 @@ export const Route = createFileRoute("/api/chat")({
             },
           });
         } catch {
+          clearTimeout(deadline);
           await db.rpc("finish_chat_request", { _id: requestId, _status: "failed" });
           return Response.json(
             {

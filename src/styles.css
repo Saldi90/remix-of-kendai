@@ -1011,3 +1011,16 @@
   .workspace .prompt-chips { margin-top: 20px; margin-bottom: 28px; }
   .kendai-composer .composer-bottom > div:last-child { margin-left: auto; }
 }
+
+.free-session-meter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 24px 2px 9px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.free-session-meter + .kendai-composer { margin-top: 0; }
