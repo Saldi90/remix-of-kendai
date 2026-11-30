@@ -1,10 +1,15 @@
 import { useMemo,useState } from "react";
+import { useAccount } from "./account-context";
+import { CloudSnapshots } from "./cloud-snapshots";
 import { Download, Palette, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PPT_THEMES,type PptThemeId } from "@/lib/agent-templates";
 import { EMPTY_VISUAL,visualSvg,type VisualDraft } from "@/lib/creative-visual";
 import { saveAnalysisFile } from "@/lib/analysis-workbook";
 export function CreativeWorkspace({initial}:{initial?:VisualDraft}){
+ const {user}=useAccount();return <CreativeEditor key={user?.id??"guest"} initial={initial}/>;
+}
+function CreativeEditor({initial}:{initial?:VisualDraft}){
  const [draft,setDraft]=useState<VisualDraft>(()=>structuredClone(initial??EMPTY_VISUAL)),[theme,setTheme]=useState<PptThemeId>("academic"),[layout,setLayout]=useState<"poster"|"infographic">("infographic"),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const svg=useMemo(()=>{try{return visualSvg(draft,theme,layout);}catch{return ""; }},[draft,theme,layout]);
  const url=svg?"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg):"";
@@ -20,5 +25,5 @@ export function CreativeWorkspace({initial}:{initial?:VisualDraft}){
  <Button variant="outline" size="sm" disabled={draft.blocks.length>=4} onClick={()=>setDraft(d=>({...d,blocks:[...d.blocks,{heading:"",body:""}]}))}><Plus className="size-3"/>Tambah blok</Button>
  <label className="field">Sumber (opsional)<input maxLength={140} value={draft.source} onChange={e=>setDraft(d=>({...d,source:e.target.value}))}/></label>
  </div><div className="space-y-3">{url?<img src={url} alt="Preview poster atau infografis" className="w-full max-h-[700px] object-contain rounded-lg border"/>:<p className="text-xs text-muted-foreground">Lengkapi semua blok untuk melihat preview.</p>}
- <div className="flex flex-wrap gap-2"><Button disabled={!svg||busy} onClick={()=>saveAnalysisFile(svg,"kendai-visual.svg","image/svg+xml")}><Download className="size-4"/>SVG</Button><Button variant="outline" disabled={!svg||busy} onClick={()=>void png()}>{busy?"Membuat PNG…":"Unduh PNG"}</Button></div>{error&&<p role="alert" className="text-xs text-destructive">{error}</p>}</div></div></section>;
+ <div className="flex flex-wrap gap-2"><Button disabled={!svg||busy} onClick={()=>saveAnalysisFile(svg,"kendai-visual.svg","image/svg+xml")}><Download className="size-4"/>SVG</Button><Button variant="outline" disabled={!svg||busy} onClick={()=>void png()}>{busy?"Membuat PNG…":"Unduh PNG"}</Button></div>{error&&<p role="alert" className="text-xs text-destructive">{error}</p>}</div></div><CloudSnapshots kind="visual" getArtifact={()=>({version:1,kind:"visual",payload:{...draft,theme,layout}})} onLoad={a=>{if(a.kind==="visual"){const {theme,layout,...v}=a.payload;setDraft(v);setTheme(theme);setLayout(layout);setError("");}}}/></section>;
 }
