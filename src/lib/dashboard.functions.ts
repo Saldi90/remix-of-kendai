@@ -25,10 +25,9 @@ export const getDashboardPanel=createServerFn({method:"GET"}).middleware([requir
  }
  if(data.panel==="institution")return {allowed:true as const,panel:"institution" as const};
  if(data.panel==="content")return {allowed:true as const,panel:"content" as const,agents:modules.map(m=>({name:m.name,description:m.description,status:agentCardStatus(m.id)}))};
- if(data.panel==="ai_config")return {allowed:true as const,panel:"ai_config" as const};
- if(data.panel==="config"){
+ if(data.panel==="ai_config"){
   const present=(key:string)=>Boolean(process.env[key]?.trim());
-  return {allowed:true as const,panel:"config" as const,services:[{name:"Supabase",status:present("SUPABASE_URL")&&present("SUPABASE_SERVICE_ROLE_KEY")?"Konfigurasi tersedia":"Belum lengkap"},{name:"GPT-4o",status:present("OPENAI_API_KEY")?"API key tersedia":"Belum dikonfigurasi"},{name:"AI Chat",status:process.env["KENDAI_CHAT_PAUSED"]==="true"?"Maintenance":"Tidak dijeda"},{name:"OpenAlex",status:present("OPENALEX_API_KEY")?"Key tersedia":"Belum dikonfigurasi"},{name:"Cloud Workspace",status:process.env["KENDAI_WORKSPACE_ENABLED"]==="true"?"Flag aktif; verifikasi RLS":"Nonaktif"},{name:"Slide Image",status:process.env["SLIDE_IMAGE_ENABLED"]==="true"&&present("SLIDE_IMAGE_API_KEY")?"Pilot admin dikonfigurasi":"Nonaktif"}]};
+  return {allowed:true as const,panel:"ai_config" as const,services:[{name:"Supabase",status:present("SUPABASE_URL")&&present("SUPABASE_SERVICE_ROLE_KEY")?"Konfigurasi tersedia":"Belum lengkap"},{name:"GPT-4o",status:present("OPENAI_API_KEY")?"API key tersedia":"Belum dikonfigurasi"},{name:"AI Chat",status:process.env["KENDAI_CHAT_PAUSED"]==="true"?"Maintenance":"Tidak dijeda"},{name:"OpenAlex",status:present("OPENALEX_API_KEY")?"Key tersedia":"Belum dikonfigurasi"},{name:"Cloud Workspace",status:process.env["KENDAI_WORKSPACE_ENABLED"]==="true"?"Flag aktif; verifikasi RLS":"Nonaktif"},{name:"Slide Image",status:process.env["SLIDE_IMAGE_ENABLED"]==="true"&&present("SLIDE_IMAGE_API_KEY")?"Pilot admin dikonfigurasi":"Nonaktif"}]};
  }
  // Privileged access only after checking the exact role/panel combination.
  const {supabaseAdmin:db}=await import("@/integrations/supabase/client.server");
@@ -42,14 +41,11 @@ export const getDashboardPanel=createServerFn({method:"GET"}).middleware([requir
   const [users,conversations,total,today,created]=await Promise.all([profiles(),count(db.from("conversations").select("id",{count:"exact",head:true})),count(db.from("ai_requests").select("id",{count:"exact",head:true})),requests(start,resetAt),profiles(start,resetAt)]);
   return {allowed:true as const,panel:"overview" as const,metrics:[{label:"Profil terdaftar",value:users},{label:"Percakapan",value:conversations},{label:"Total permintaan AI",value:total},{label:"Permintaan hari ini",value:today},{label:"Profil baru hari ini",value:created}]};
  }
- if(data.panel==="ai"){
-  const [total,completed,failed,cancelled]=await Promise.all([requests(start,resetAt),requests(start,resetAt,"completed"),requests(start,resetAt,"failed"),requests(start,resetAt,"cancelled")]);
-  const catalog=await import("./ai-config.server").then(m=>m.availableChatModels()).catch(()=>null);
-  return {allowed:true as const,panel:"ai" as const,metrics:[{label:"Permintaan hari ini",value:total},{label:"Selesai",value:completed},{label:"Gagal",value:failed},{label:"Dibatalkan",value:cancelled}],models:catalog?.map(m=>({label:m.label,tier:m.tier,allowed:m.available}))??[],catalogAvailable:catalog!==null};
- }
- if(data.panel==="analytics"||data.panel==="marketing"){
+ if(data.panel==="analytics"){
   const days=await Promise.all(Array.from({length:7},async(_,i)=>{const from=start-(6-i)*day,to=from+day;const [total,newProfiles]=await Promise.all([requests(from,to),profiles(from,to)]);return {date:new Date(from+8*3600000).toISOString().slice(0,10),total,newProfiles};}));
-  return {allowed:true as const,panel:data.panel,days};
+  const technical=data.role==="owner"||data.role==="developer";
+  const today=technical?await Promise.all([requests(start,resetAt),requests(start,resetAt,"completed"),requests(start,resetAt,"failed"),requests(start,resetAt,"cancelled")]).then(([total,completed,failed,cancelled])=>[{label:"Permintaan AI hari ini",value:total},{label:"Selesai",value:completed},{label:"Gagal",value:failed},{label:"Dibatalkan",value:cancelled}]):null;
+  return {allowed:true as const,panel:"analytics" as const,days,today};
  }
  if(data.panel==="credits"){
   const [wallets,ledger,free]=await Promise.all([count(db.from("credit_wallets").select("user_id",{count:"exact",head:true})),count(db.from("credit_ledger").select("id",{count:"exact",head:true})),requests(start,resetAt,undefined,FREE_CHAT_MODEL)]);

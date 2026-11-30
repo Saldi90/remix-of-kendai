@@ -9,3 +9,7 @@ describe("separate management workspace",()=>{
  it("prioritizes staff roles and removes consumer navigation",()=>{expect(workspaceRoles(["developer","user"])).toEqual(["developer"]);expect(workspaceRoles(["user"])).toEqual(["user"]);expect(managementRoles(["finance","admin"])).toEqual(["admin","finance"]);expect(DASHBOARDS.institution_admin.panels).not.toContain("personal");});
  it("redirects staff without interfering with recovery or dashboard routes",()=>{expect(shouldRedirectToManagement(["developer"],"/")).toBe(true);expect(shouldRedirectToManagement(["developer"],"/history")).toBe(true);expect(shouldRedirectToManagement(["developer"],"/reset-password")).toBe(false);expect(shouldRedirectToManagement(["user"],"/")).toBe(false);expect(isDashboardPath("/modules/dashboard/")).toBe(true);expect(isDashboardPath("/admin")).toBe(true);});
 });
+
+describe("streamlined navigation",()=>{
+ it("keeps AI controls in one panel and avoids duplicate analytics",()=>{expect(DASHBOARDS.developer.panels).toEqual(["ai_config","analytics"]);expect(DASHBOARDS.marketing.panels).toEqual(["analytics"]);expect(DASHBOARDS.owner.panels).toContain("ai_config");expect(canAccessPanel(["developer"],"developer","ai_config")).toBe(true);expect(canAccessPanel(["finance"],"finance","ai_config")).toBe(false);});
+});
