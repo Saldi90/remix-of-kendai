@@ -1,4 +1,4 @@
-import { FREE_CHAT_MODEL } from "./chat-models";
+import type { AITransport } from "./ai-config.server";
 import { documentMime, validChatDocument, type ChatDocument } from "./chat-documents";
 
 type ChatInput = {
@@ -12,7 +12,7 @@ type StreamEvent =
   | { type: "response.completed" | "response.incomplete" | "response.failed" };
 
 export async function* streamFreeChat(
-  apiKey: string,
+  transport: AITransport,
   input: ChatInput,
   options: { signal: AbortSignal },
 ): AsyncGenerator<StreamEvent> {
@@ -27,10 +27,11 @@ export async function* streamFreeChat(
       { type: "input_text", text: last.content },
     ] },
   ] : payload.input;
-  const response = await fetch("https://api.openai.com/v1/responses", {
+  const response = await fetch(transport.endpoint, {
+    redirect: "error",
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "text/event-stream" },
-    body: JSON.stringify({ ...payload, input: modelInput, model: FREE_CHAT_MODEL, stream: true, store: false }),
+    headers: { Authorization: `Bearer ${transport.apiKey}`, "Content-Type": "application/json", Accept: "text/event-stream" },
+    body: JSON.stringify({ ...payload, input: modelInput, model: transport.model, stream: true, store: false }),
     signal: options.signal,
   });
   if (!response.ok || !response.body) {

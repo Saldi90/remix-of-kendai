@@ -1,0 +1,19 @@
+import {createServerFn} from "@tanstack/react-start";
+import {z} from "zod";
+import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
+import type {SupabaseClient} from "@supabase/supabase-js";
+import type {Database} from "@/integrations/supabase/types";
+import {aiConfigSchema} from "./ai-config";
+const access=z.object({userId:z.string().uuid(),role:z.enum(["owner","developer"])});
+async function verify(db:SupabaseClient<Database>,actual:string,data:z.infer<typeof access>){
+ if(actual!==data.userId)throw Error("Sesi berubah.");
+ const r=await db.rpc("has_role",{_user_id:actual,_role:data.role});if(r.error||r.data!==true)throw Error("Akses konfigurasi AI ditolak.");
+}
+export const getAIConfiguration=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).inputValidator(access).handler(async({context,data})=>{
+ await verify(context.supabase,context.userId,data);
+ const {readAIConfiguration}=await import("./ai-config.server");return readAIConfiguration();
+});
+export const saveAIConfiguration=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({expected:z.string().uuid().nullable(),config:aiConfigSchema})).handler(async({context,data})=>{
+ await verify(context.supabase,context.userId,data);
+ const {writeAIConfiguration}=await import("./ai-config.server");return writeAIConfiguration(context.userId,data.expected,data.config);
+});
