@@ -1,24 +1,11 @@
 # KendAI
 
-Implement exactly the screenshot and nothing else
+Academic AI workspace. GitHub is the source repository.
 
-This project was built with [Lovable](https://lovable.dev).
+## Independent AI configuration
 
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/8a396052-4ff7-4981-8851-20cd26d803f1).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+See [standalone Supabase setup](docs/standalone-supabase.md) and [SQL schema](sql/standalone-ai-config.sql). AI settings and encrypted provider credentials can use a dedicated Supabase project. Keep server secrets outside Git.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
-```
+Install dependencies with the existing package manager, configure .env.example variables securely, and run npm run dev. The current app still uses its existing Auth/database and build adapter until the migration is verified. Do not replace production credentials without backup and testing.

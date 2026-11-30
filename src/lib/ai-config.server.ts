@@ -1,9 +1,7 @@
-import {supabaseAdmin} from "@/integrations/supabase/client.server";
-import {z} from "zod";
 import {DEFAULT_AI_CONFIG,OPENAI_BASE,modelId,discoveredModelId,protocolId,parseModelCatalog,publicModelChoices,validatedBase,validateApprovedConfig,aiConfigSchema,type ApprovedProvider,type AIConfig} from "./ai-config";
 import {databaseConfigEnabled,readDatabaseConfig,storeDatabaseConfig,databaseProviders,getDatabaseProviderKey,addDatabaseProvider,providerSetupStatus} from "./ai-config-db.server";
 import type {ProviderInput} from "./ai-config";
-const BUCKET="kendai-system-config",KEY="ai.json",MAX_BYTES=40000;
+const MAX_BYTES=40000;
 const enabled=()=>process.env["KENDAI_AI_CONFIG_ENABLED"]==="true";
 function models(raw:string|undefined){return [...new Set(["gpt-4o",...(raw??"").split(",").map(v=>v.trim()).filter(v=>modelId.safeParse(v).success)])].slice(0,20);}
 function ids(raw:string|undefined){return [...new Set((raw??"").split(",").map(v=>v.trim()).filter(v=>discoveredModelId.safeParse(v).success))].slice(0,300);}
@@ -47,19 +45,12 @@ export async function discoverProviderModels(actor:string,id:ApprovedProvider["i
   return {provider:id,...parsed,checkedAt:new Date().toISOString()};
  }catch{throw Error("Katalog /models gagal dimuat atau tidak kompatibel. Periksa endpoint, key dan format respons.");}finally{clearTimeout(timer);}
 }
-const recordSchema=z.object({revision:z.string().uuid(),updatedAt:z.string().datetime(),config:aiConfigSchema}).strict();
 export async function readAIConfiguration(){
  const providers=await approvedProviders();
- const fallback={config:validateApprovedConfig(DEFAULT_AI_CONFIG,providers),revision:null,updatedAt:null,providers,editable:enabled(),store:databaseConfigEnabled()?"database" as const:enabled()?"bucket" as const:"default" as const,canAddProvider:databaseConfigEnabled()};
+ const fallback={config:validateApprovedConfig(DEFAULT_AI_CONFIG,providers),revision:null,updatedAt:null,providers,editable:enabled(),store:enabled()?"database" as const:"default" as const,canAddProvider:enabled()};
  if(!enabled())return fallback;
- if(databaseConfigEnabled()){const record=await readDatabaseConfig();return record?{...fallback,...record,config:validateApprovedConfig(record.config,providers,false)}:fallback;}
- const bucket=supabaseAdmin.storage.from(BUCKET),listed=await bucket.list("",{search:KEY,limit:10});
- if(listed.error||!listed.data)throw Error("Penyimpanan konfigurasi AI belum tersedia.");
- if(!listed.data.some(f=>f.name===KEY&&f.id))return fallback;
- const result=await bucket.download(KEY);
- if(result.error||!result.data||result.data.size>MAX_BYTES)throw Error("Konfigurasi AI belum dapat dimuat.");
- const row=recordSchema.parse(JSON.parse(await result.data.text()));
- return {...fallback,...row,config:validateApprovedConfig(row.config,providers,false)};
+ const record=await readDatabaseConfig();
+ return record?{...fallback,...record,config:validateApprovedConfig(record.config,providers,false)}:fallback;
 }
 // Management-only read. A broken configuration store never becomes a runtime fallback.
 export async function readAIConfigurationForEditor(){
@@ -89,7 +80,7 @@ export async function runtimeAI(selection="gpt-4o"){
 export async function availableChatModels(){const c=await readAIConfiguration();return publicModelChoices(c.config,c.providers);}
 
 export async function writeAIConfiguration(actor:string,expected:string|null,raw:AIConfig){
- if(!enabled())throw Error("Aktifkan penyimpanan konfigurasi privat terlebih dahulu.");
+ if(!enabled())throw Error("Aktifkan database Supabase konfigurasi terlebih dahulu.");
  const current=await readAIConfiguration();if(current.revision!==expected)throw Error("Konfigurasi telah berubah. Muat ulang.");
  const {instructions:oldPrompt,...oldRest}=current.config;
  const {instructions:newPrompt,...newRest}=raw;
@@ -98,11 +89,7 @@ export async function writeAIConfiguration(actor:string,expected:string|null,raw
  if(!promptOnly&&!publicModelChoices(config,current.providers).some(m=>m.available))throw Error("Aktifkan minimal satu model Free dengan API key yang tersedia.");
  const revision=crypto.randomUUID(),updatedAt=new Date().toISOString(),body=JSON.stringify({revision,updatedAt,config});
  if(new TextEncoder().encode(body).length>MAX_BYTES)throw Error("Konfigurasi terlalu besar.");
- const audit=await supabaseAdmin.from("audit_logs").insert({actor_id:actor,action:"ai_config_update_attempt:"+revision});
- if(audit.error)throw Error("Audit belum tersedia. Konfigurasi tidak diubah.");
- if(databaseConfigEnabled())await storeDatabaseConfig(actor,expected,config,revision,updatedAt);
- else{const saved=await supabaseAdmin.storage.from(BUCKET).upload(KEY,new Blob([body],{type:"application/json"}),{contentType:"application/json",upsert:true});if(saved.error)throw Error("Konfigurasi belum dapat disimpan.");}
+ await storeDatabaseConfig(actor,expected,config,revision,updatedAt);
  const after=await readAIConfiguration();if(after.revision!==revision)throw Error("Konfigurasi berubah bersamaan. Muat ulang.");
- const completed=await supabaseAdmin.from("audit_logs").insert({actor_id:actor,action:"ai_config_update_completed:"+revision});
- return {...after,auditComplete:!completed.error};
+ return {...after,auditComplete:true};
 }

@@ -13,7 +13,6 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
-import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AccountProvider, useAccount } from "@/components/kendai/account-context";
 import { isDashboardPath,shouldRedirectToManagement } from "@/lib/dashboard-policy";
 import { supabase } from "@/integrations/supabase/client";
@@ -46,11 +45,8 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
   const router = useRouter();
-  useEffect(() => {
-    reportLovableError(error, { boundary: "tanstack_root_error_component" });
-  }, [error]);
+  useEffect(() => { console.error("KendAI route error"); }, [error]);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
