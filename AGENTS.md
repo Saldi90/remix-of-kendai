@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application architecture
+- Keep KendAI feature views in `src/components/kendai` and browser-safe schemas in `src/lib`; this separates UI from protected server functions.
+- Use Lovable Cloud Auth and owner-scoped RLS for private data; privileged roles are separate from user-editable profiles.
+- Use authenticated server functions for serializable operations and an explicitly bearer-verified same-origin route for AI streaming; raw streams cannot cross the RPC boundary.
+- Use the AI Gateway SDK with a discovered literal model contract for inference; SDK transport owns secrets and retries.
+- Never debit the initial credit foundation for chat until atomic reservation and settlement are implemented; trial balances must not imply working billing.

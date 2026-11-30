@@ -1,0 +1,15 @@
+import { z } from 'zod';
+import { GraduationCap, BookOpen, Search, Presentation, Layers3, Palette } from 'lucide-react';
+export const modules = [
+  { id:'academic', name:'KendAI Academic', subtitle:'Dari ide hingga karya ilmiah.', description:'Skripsi, tesis, disertasi & proposal penelitian.', icon:GraduationCap, tone:'blue', category:'Akademik', prompt:'Bantu saya menyusun kerangka penelitian akademik.' },
+  { id:'journal', name:'KendAI Journal', subtitle:'Publikasi dengan perspektif baru.', description:'Draf artikel, review & persiapan manuskrip.', icon:BookOpen, tone:'violet', category:'Akademik', prompt:'Bantu saya merancang struktur artikel ilmiah.' },
+  { id:'research', name:'Deep Research', subtitle:'Temukan dasar bagi ide Anda.', description:'Literatur, research gap & referensi terverifikasi.', icon:Search, tone:'cyan', category:'Riset', prompt:'Bantu saya mengidentifikasi kemungkinan research gap.' },
+  { id:'teaching', name:'KendAI Teaching', subtitle:'Mengajar lebih bermakna.', description:'RPS OBE, modul ajar & materi pembelajaran.', icon:Layers3, tone:'green', category:'Pendidikan', prompt:'Bantu saya menyusun tujuan pembelajaran berbasis OBE.' },
+  { id:'slides', name:'KendAI Slides', subtitle:'Ide hebat, presentasi memikat.', description:'Presentasi akademik & PowerPoint editable.', icon:Presentation, tone:'amber', category:'Kreatif', prompt:'Bantu saya membuat outline presentasi akademik.' },
+  { id:'studio', name:'Creative Studio', subtitle:'Berikan bentuk pada imajinasi.', description:'Ilustrasi, infografis & visual pendidikan.', icon:Palette, tone:'violet', category:'Kreatif', prompt:'Bantu saya menyusun konsep infografis pendidikan.' },
+];
+export const chatSchema = z.object({ conversationId:z.string().uuid().optional(), prompt:z.string().trim().min(1).max(12000) });
+export const profileSchema = z.object({ full_name:z.string().max(100), username:z.string().max(60).nullable(), institution:z.string().max(200), faculty:z.string().max(150), study_program:z.string().max(150), profession:z.string().max(60), discipline:z.string().max(150), country:z.string().max(80), language:z.enum(['id','en']), citation_style:z.enum(['APA 7','IEEE','Harvard','Vancouver','MLA','Chicago']), theme:z.enum(['dark','light','system']), animation:z.enum(['Ultra','Optimal','Lite','Static']), font_size:z.number().int().min(12).max(20) });
+export function metadata(title:string,description:string) { return { meta:[{title:`${title} — KendAI`},{name:'description',content:description},{property:'og:title',content:`${title} — KendAI`},{property:'og:description',content:description},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}] }; }
+export const TRIAL_CREDITS = 100;
+export const DEFAULT_SIDEBAR_OPEN = false;
