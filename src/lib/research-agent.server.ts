@@ -20,6 +20,7 @@ async function boundedFetch(url: URL | string, init: RequestInit, signal: AbortS
 }
 // Only the explicitly entered public topic is sent to the query planner.
 export async function planResearch(transport: AITransport, topic: string, signal: AbortSignal) {
+  if(transport.protocol==="chat_completions")return validatedQueries([],topic);
   try {
     const result = await boundedFetch(transport.endpoint, {
       method: "POST",
@@ -59,6 +60,7 @@ export function agentPrompt(works: ResearchWork[], queries: string[]) {
 }
 
 export async function planSpecialistTask(transport:AITransport, agent:Specialist, task:string, signal:AbortSignal) {
+  if(transport.protocol==="chat_completions")return {steps:normalizeTaskPlan([],agent),fallback:true};
   try {
     const response=await boundedFetch(transport.endpoint,{
       method:"POST",

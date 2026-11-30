@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { streamFreeChat } from "@/lib/openai-chat.server";
 import { composeInstructions } from "@/lib/ai-config";
-import { canUseChatModel, FREE_CHAT_MODEL } from "@/lib/chat-models";
+import { FREE_CHAT_MODEL } from "@/lib/chat-models";
 import { chatSchema } from "@/lib/kendai";
 import { documentMessage, MAX_DOCUMENT_BASE64 } from "@/lib/chat-documents";
 import { readBoundedJson } from "@/lib/bounded-json.server";
@@ -62,10 +62,10 @@ export const Route = createFileRoute("/api/chat")({
         const mode = parsed.data.agentMode ?? (agentTopic ? "research" : "chat");
         const specialist = resolveAgent(mode, prompt);
         if (specialist === "research" && !agentTopic) return Response.json({ error: "Agent Riset membutuhkan topik pencarian publik." }, { status: 400 });
-        if (!canUseChatModel(model))
-          return Response.json({ error: "Model ini memerlukan langganan Premium yang aktif." }, { status: 403 });
-        const transport = await import("@/lib/ai-config.server").then(m=>m.runtimeAI()).catch(()=>null);
+        if (model!==FREE_CHAT_MODEL&&!/^route-[0-9a-f-]{36}$/i.test(model)) return Response.json({error:"Model belum diizinkan."},{status:403});
+        const transport = await import("@/lib/ai-config.server").then(m=>m.runtimeAI(model)).catch(()=>null);
         if (!transport) return Response.json({ error: "Konfigurasi AI belum tersedia. Hubungi pengelola. Kredit tidak berkurang." }, { status: 503 });
+        if(document&&!transport.documents)return Response.json({error:"Model ini belum mendukung lampiran di KendAI. Pilih GPT-4o melalui OpenAI resmi atau hapus lampiran. Kredit tidak berkurang."},{status:400});
         let id = parsed.data.conversationId;
         if (id) {
           const owned = await db

@@ -1,15 +1,39 @@
 import {supabaseAdmin} from "@/integrations/supabase/client.server";
 import {z} from "zod";
-import {DEFAULT_AI_CONFIG,OPENAI_BASE,modelId,validatedBase,validateApprovedConfig,aiConfigSchema,type ApprovedProvider,type AIConfig} from "./ai-config";
+import {DEFAULT_AI_CONFIG,OPENAI_BASE,modelId,discoveredModelId,protocolId,parseModelCatalog,publicModelChoices,validatedBase,validateApprovedConfig,aiConfigSchema,type ApprovedProvider,type AIConfig} from "./ai-config";
 const BUCKET="kendai-system-config",KEY="ai.json",MAX_BYTES=40000;
 const enabled=()=>process.env["KENDAI_AI_CONFIG_ENABLED"]==="true";
 function models(raw:string|undefined){return [...new Set(["gpt-4o",...(raw??"").split(",").map(v=>v.trim()).filter(v=>modelId.safeParse(v).success)])].slice(0,20);}
+function ids(raw:string|undefined){return [...new Set((raw??"").split(",").map(v=>v.trim()).filter(v=>discoveredModelId.safeParse(v).success))].slice(0,300);}
 export function approvedProviders():ApprovedProvider[]{
- const providers:ApprovedProvider[]=[{id:"openai",label:"OpenAI",baseUrl:OPENAI_BASE,keyRef:"OPENAI_API_KEY",keyConfigured:!!process.env["OPENAI_API_KEY"]?.trim(),models:models(process.env["KENDAI_OPENAI_APPROVED_MODELS"])}];
- const base=process.env["KENDAI_AI_GATEWAY_BASE_URL"]?.trim();
- if(base){const url=validatedBase(base);if(url===OPENAI_BASE)throw Error("Gunakan slot OpenAI untuk endpoint resmi.");
- providers.push({id:"gateway",label:"Gateway Responses disetujui owner",baseUrl:url,keyRef:"KENDAI_AI_GATEWAY_KEY",keyConfigured:!!process.env["KENDAI_AI_GATEWAY_KEY"]?.trim(),models:models(process.env["KENDAI_GATEWAY_APPROVED_MODELS"])});}
+ const defaults=models(process.env["KENDAI_OPENAI_APPROVED_MODELS"]);
+ const providers:ApprovedProvider[]=[{id:"openai",label:"OpenAI",baseUrl:OPENAI_BASE,keyRef:"OPENAI_API_KEY",keyConfigured:!!process.env["OPENAI_API_KEY"]?.trim(),models:defaults,protocol:"responses",approvedModels:[...new Set([...defaults,...ids(process.env["KENDAI_OPENAI_MODELS"])])],freeModels:[...new Set([...defaults,...ids(process.env["KENDAI_OPENAI_FREE_MODELS"])])]}];
+ for(const [id,prefix] of [["gateway","KENDAI_AI_GATEWAY"],["gateway2","KENDAI_AI_GATEWAY2"],["gateway3","KENDAI_AI_GATEWAY3"],["gateway4","KENDAI_AI_GATEWAY4"],["gateway5","KENDAI_AI_GATEWAY5"]] as const){
+  const base=process.env[prefix+"_BASE_URL"]?.trim();if(!base)continue;
+  const url=validatedBase(base);if(url===OPENAI_BASE||providers.some(p=>p.baseUrl===url))throw Error("Base URL provider duplikat.");
+  const keyRef=prefix+"_KEY",legacy=id==="gateway"?process.env["KENDAI_GATEWAY_APPROVED_MODELS"]:undefined;
+  const defaults=models(process.env[prefix+"_APPROVED_MODELS"]??legacy);
+  const free=[...new Set([...defaults,...ids(process.env[prefix+"_FREE_MODELS"])])];
+  const protocol=protocolId.parse(process.env[prefix+"_PROTOCOL"]??"responses");
+  providers.push({id,label:process.env[prefix+"_LABEL"]?.trim().slice(0,50)||"Gateway "+id.replace("gateway",""),baseUrl:url,keyRef,keyConfigured:!!process.env[keyRef]?.trim(),models:defaults,protocol,approvedModels:[...new Set([...free,...ids(process.env[prefix+"_MODELS"])])],freeModels:free});
+ }
  return providers;
+}
+const discoveryLimit=new Map<string,number>();
+export async function discoverProviderModels(actor:string,id:ApprovedProvider["id"]){
+ const provider=approvedProviders().find(p=>p.id===id);
+ if(!provider||!provider.keyConfigured)throw Error("Provider atau API key belum tersedia.");
+ const now=Date.now(),last=discoveryLimit.get(actor)??0;if(now-last<3000)throw Error("Tunggu sebelum memuat katalog lagi.");
+ if(discoveryLimit.size>=1000)discoveryLimit.clear();discoveryLimit.set(actor,now);
+ const control=new AbortController(),timer=setTimeout(()=>control.abort(),12000);
+ try{
+  const res=await fetch(provider.baseUrl+"/models",{headers:{Authorization:"Bearer "+process.env[provider.keyRef]?.trim(),Accept:"application/json"},redirect:"error",signal:control.signal});
+  if(!res.ok||!res.body){await res.body?.cancel();throw Error("Provider tidak mengembalikan katalog model.");}
+  const reader=res.body.getReader(),decoder=new TextDecoder();let text="",size=0;
+  try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.byteLength;if(size>2_000_000)throw Error("Katalog terlalu besar (maksimal 2 MB).");text+=decoder.decode(chunk.value,{stream:true});}text+=decoder.decode();}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  const parsed=parseModelCatalog(JSON.parse(text));
+  return {provider:id,...parsed,checkedAt:new Date().toISOString()};
+ }catch{throw Error("Katalog /models gagal dimuat atau tidak kompatibel. Periksa endpoint, key dan format respons.");}finally{clearTimeout(timer);}
 }
 const recordSchema=z.object({revision:z.string().uuid(),updatedAt:z.string().datetime(),config:aiConfigSchema}).strict();
 export async function readAIConfiguration(){
@@ -24,13 +48,21 @@ export async function readAIConfiguration(){
  const row=recordSchema.parse(JSON.parse(await result.data.text()));
  return {...row,config:validateApprovedConfig(row.config,providers),providers,editable:true};
 }
-export type AITransport={apiKey:string;endpoint:string;model:string};
-export async function runtimeAI(){
- const current=await readAIConfiguration(),provider=current.providers.find(p=>p.id===current.config.provider);
+export type AITransport={apiKey:string;endpoint:string;model:string;protocol:"responses"|"chat_completions";documents:boolean};
+export async function runtimeAI(selection="gpt-4o"){
+ const current=await readAIConfiguration();
+ const route=selection==="gpt-4o"?null:(current.config.routes??[]).find(r=>"route-"+r.id===selection&&r.enabled&&r.tier==="Free");
+ if(selection!=="gpt-4o"&&!route)throw Error("Model belum diizinkan.");
+ const provider=current.providers.find(p=>p.id===(route?route.provider:current.config.provider));
  if(!provider)throw Error("Provider tidak tersedia.");
+ const model=route?route.model:current.config.model;
+ if(route&&!(provider.freeModels??provider.models).includes(model))throw Error("Model bukan Free.");
  const apiKey=process.env[provider.keyRef]?.trim();if(!apiKey)throw Error("API key belum dikonfigurasi.");
- return {apiKey,endpoint:provider.baseUrl+"/responses",model:current.config.model,config:current.config};
+ const protocol=provider.protocol??"responses";
+ return {apiKey,endpoint:provider.baseUrl+(protocol==="responses"?"/responses":"/chat/completions"),model,protocol,documents:provider.id==="openai"&&protocol==="responses"&&modelId.safeParse(model).success,config:current.config};
 }
+export async function availableChatModels(){const c=await readAIConfiguration();return publicModelChoices(c.config,c.providers);}
+
 export async function writeAIConfiguration(actor:string,expected:string|null,raw:AIConfig){
  if(!enabled())throw Error("Aktifkan penyimpanan konfigurasi privat terlebih dahulu.");
  const current=await readAIConfiguration();if(current.revision!==expected)throw Error("Konfigurasi telah berubah. Muat ulang.");

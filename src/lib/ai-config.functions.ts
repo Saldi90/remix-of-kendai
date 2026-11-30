@@ -3,7 +3,7 @@ import {z} from "zod";
 import {requireSupabaseAuth} from "@/integrations/supabase/auth-middleware";
 import type {SupabaseClient} from "@supabase/supabase-js";
 import type {Database} from "@/integrations/supabase/types";
-import {aiConfigSchema} from "./ai-config";
+import {aiConfigSchema,providerId} from "./ai-config";
 const access=z.object({userId:z.string().uuid(),role:z.enum(["owner","developer"])});
 async function verify(db:SupabaseClient<Database>,actual:string,data:z.infer<typeof access>){
  if(actual!==data.userId)throw Error("Sesi berubah.");
@@ -16,4 +16,12 @@ export const getAIConfiguration=createServerFn({method:"GET"}).middleware([requi
 export const saveAIConfiguration=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({expected:z.string().uuid().nullable(),config:aiConfigSchema})).handler(async({context,data})=>{
  await verify(context.supabase,context.userId,data);
  const {writeAIConfiguration}=await import("./ai-config.server");return writeAIConfiguration(context.userId,data.expected,data.config);
+});
+
+export const fetchProviderModels=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(access.extend({provider:providerId})).handler(async({context,data})=>{
+ await verify(context.supabase,context.userId,data);
+ const {discoverProviderModels}=await import("./ai-config.server");return discoverProviderModels(context.userId,data.provider);
+});
+export const getAvailableChatModels=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async()=>{
+ const {availableChatModels}=await import("./ai-config.server");return availableChatModels();
 });

@@ -27,6 +27,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
+import { getAvailableChatModels } from "@/lib/ai-config.functions";
 import { downloadWordDocument } from "@/lib/word-export";
 import { extractSlides, type SlideDraft } from "@/lib/powerpoint-export";
 import { SlideExportDialog } from "./slide-export-dialog";
@@ -82,6 +83,13 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
   const create = useServerFn(createConversation);
   const load = useServerFn(loadConversation);
   const loadUsage = useServerFn(getFreeUsage);
+  const loadModels=useServerFn(getAvailableChatModels);
+  const modelQuery=useQuery({queryKey:["available-ai-models",user?.id],queryFn:()=>loadModels(),enabled:!!user,retry:1,refetchOnWindowFocus:true,refetchInterval:60000});
+  const [selectedModel,setSelectedModel]=useState<string>(FREE_CHAT_MODEL);
+  const modelOptions=modelQuery.data??[{id:FREE_CHAT_MODEL,label:"GPT-4o",tier:"Free" as const,available:false}];
+  const selectedLabel=modelOptions.find(m=>m.id===selectedModel)?.label??selectedModel;
+  const lockedCatalog=CHAT_MODELS.filter(m=>m.tier==="Premium").map(m=>({...m,available:false}));
+
   const { data: usage, isError: usageError, isFetching: usageChecking, refetch: retryUsage } = useQuery({
     queryKey: ["free-usage", user?.id], queryFn: () => loadUsage(), enabled: !!user, refetchInterval: 30_000, retry: 1,
   });
@@ -163,7 +171,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
     textarea.current?.focus();
     return () => abort.current?.abort();
   }, []);
-  async function send(text: string, conversationId?: string, attached?: ChatDocument, topic?: string, mode: AgentMode = "chat") {
+  async function send(text: string, conversationId?: string, attached?: ChatDocument, topic?: string, mode: AgentMode = "chat", model: string = FREE_CHAT_MODEL) {
     if (!text.trim() || status === "streaming" || status === "submitted") return;
     if (!user) {
       setAuth(true);
@@ -198,7 +206,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           "Content-Type": "application/json",
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ prompt: text, model: FREE_CHAT_MODEL, agentMode: mode, ...(conversationId ? { conversationId } : {}), ...(attached ? { document: attached } : {}), ...(topic ? { agentTopic: topic } : {}) }),
+        body: JSON.stringify({ prompt: text, model, agentMode: mode, ...(conversationId ? { conversationId } : {}), ...(attached ? { document: attached } : {}), ...(topic ? { agentTopic: topic } : {}) }),
         signal: control.signal,
       });
       void queryClient.invalidateQueries({ queryKey: ["free-usage", user.id] });
@@ -288,7 +296,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
       setAgentMode(pending.agentMode ?? (pending.agentTopic ? "research" : "chat"));
       setAgentTopic(pending.agentTopic ?? "");
       setPptTheme(pending.pptTheme ?? "kendai");
-      void send(pending.text, id, pending.document, pending.agentTopic, pending.agentMode ?? (pending.agentTopic ? "research" : "chat"));
+      setSelectedModel(pending.model??FREE_CHAT_MODEL);
+      void send(pending.text, id, pending.document, pending.agentTopic, pending.agentMode ?? (pending.agentTopic ? "research" : "chat"),pending.model??FREE_CHAT_MODEL);
     }
   }, [id, user, conversation]);
   useEffect(() => {
@@ -305,6 +314,7 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
       setAuth(true);
       return;
     }
+    if(modelQuery.isError||modelQuery.isPending||!modelOptions.some(m=>m.id===selectedModel&&m.available)){setError("Model belum tersedia. Perbarui daftar model atau pilih model Free yang aktif.");void modelQuery.refetch();return;}
     if (creditBlocked) {
       const message = credits === "exhausted" ? CREDIT_EXHAUSTED_MESSAGE : credits === "loading" ? "Saldo kredit sedang diperiksa." : CREDIT_UNAVAILABLE_MESSAGE;
       setError(message);
@@ -314,13 +324,13 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
     const topic = agent === "research" ? agentTopic.trim() : undefined;
     if (agent === "research" && (!topic || topic.length < 3)) { setError("Isi topik pencarian publik Agent (minimal 3 karakter)."); return; }
     if (id) {
-      await send(text, id, document, topic, agentMode);
+      await send(text, id, document, topic, agentMode,selectedModel);
       return;
     }
     try {
       setStatus("submitted");
       const created = await create({ data: { prompt: text } });
-      stagePrompt(user.id, created.id, text, document, topic, agentMode, pptTheme);
+      stagePrompt(user.id, created.id, text, document, topic, agentMode, pptTheme,selectedModel);
       await navigate({ to: "/chat/$id", params: { id: created.id } });
     } catch {
       setStatus("ready");
@@ -523,21 +533,22 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           <div className="flex gap-3 items-center">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="sm" className="composer-model-trigger" aria-label="Pilih model AI, GPT-4o Free" disabled={status === "streaming" || status === "submitted"}>
-                  GPT-4o <span className="model-free-label">Free</span><ChevronDown className="size-3" />
+                <Button type="button" variant="outline" size="sm" className="composer-model-trigger" aria-label="Pilih model AI" disabled={status === "streaming" || status === "submitted"}>
+                  <span className="max-w-32 truncate">{selectedLabel}</span> <span className="model-free-label">Free</span><ChevronDown className="size-3" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" side="bottom" sideOffset={8} avoidCollisions={false} className="composer-model-menu min-w-52 max-h-[min(320px,45vh)] overflow-y-auto">
                 <DropdownMenuLabel className="text-[11px]">Pilih model AI</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {CHAT_MODELS.map((model) => (
-                  <DropdownMenuItem key={model.id} disabled={model.tier !== "Free"} className="gap-2 text-[11px]">
-                    {model.tier === "Free" ? <Check className="size-3 text-primary" /> : <LockKeyhole className="size-3" />}
+                {[...modelOptions,...lockedCatalog].map((model) => (
+                  <DropdownMenuItem key={model.id} disabled={!model.available} onSelect={()=>setSelectedModel(model.id)} className="gap-2 text-[11px]">
+                    {model.available ? <Check className={"size-3 "+(selectedModel===model.id?"text-primary":"opacity-0")} /> : <LockKeyhole className="size-3" />}
                     <span className="flex-1">{model.label}</span>
                     <span className={model.tier === "Free" ? "model-free-label" : "text-[10px] text-muted-foreground"}>{model.tier}</span>
                   </DropdownMenuItem>
                 ))}
                 <DropdownMenuSeparator />
+                {user&&<DropdownMenuItem onSelect={()=>void modelQuery.refetch()}>Muat ulang model</DropdownMenuItem>}
                 <DropdownMenuLabel className="text-[10px] font-normal text-muted-foreground">Model Premium memerlukan langganan aktif.<br />Aktivasi langganan belum tersedia.</DropdownMenuLabel>
               </DropdownMenuContent>
             </DropdownMenu>

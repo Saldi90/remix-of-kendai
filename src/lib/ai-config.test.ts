@@ -8,3 +8,15 @@ describe("AI runtime configuration",()=>{
  });
  it("keeps mandatory rules and specialist instructions",()=>{const s=composeInstructions({...DEFAULT_AI_CONFIG,instructions:"Jawab singkat"},"No fabricated citations","Research");expect(s).toContain("Jawab singkat");expect(s).toContain("No fabricated citations");expect(s).toContain("Research");});
 });
+import {parseModelCatalog,publicModelChoices} from "./ai-config";
+describe("multi-provider catalog",()=>{
+ it("deduplicates discovered model ids without silently enabling them",()=>{expect(parseModelCatalog({data:[{id:"a/b"},{id:"gpt-4o"},{id:"a/b"}],has_more:true})).toEqual({models:["a/b","gpt-4o"],partial:true});});
+ it("requires approval and Free entitlement for active routes",()=>{
+  const r={id:"a1234567-1234-4234-9234-123456789abc",provider:"openai" as const,model:"extra/model",tier:"Free" as const,enabled:true};
+  expect(()=>validateApprovedConfig({...DEFAULT_AI_CONFIG,routes:[r]},[p])).toThrow();
+  const approved={...p,approvedModels:["extra/model"],freeModels:["extra/model"]};
+  const c=validateApprovedConfig({...DEFAULT_AI_CONFIG,routes:[r]},[approved]);
+  expect(publicModelChoices(c,[approved])[1].available).toBe(true);
+  expect(publicModelChoices({...c,routes:[{...r,tier:"Premium"}]},[approved])[1].available).toBe(false);
+ });
+});
