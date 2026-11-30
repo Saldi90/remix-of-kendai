@@ -38,3 +38,6 @@ export function publicModelChoices(config:AIConfig,providers:ApprovedProvider[])
  for(const r of config.routes??[]){if(!r.enabled)continue;const p=providers.find(p=>p.id===r.provider);if(!p||p.baseUrl!==r.baseUrl||!(p.approvedModels??p.models).includes(r.model))continue;result.push({id:"route-"+r.id,label:r.model+" · "+p.label,tier:r.tier,available:r.tier==="Free"&&p.keyConfigured&&(p.freeModels??p.models).includes(r.model)});}
  return result;
 }
+
+export const providerInput=z.object({id:providerId.exclude(["openai"]),label:z.string().trim().min(1).max(50),baseUrl:z.string().max(250),protocol:protocolId,apiKey:z.string().min(1).max(4096),approvedModels:z.array(discoveredModelId).max(300),freeModels:z.array(discoveredModelId).max(300)}).strict();
+export type ProviderInput=z.infer<typeof providerInput>;

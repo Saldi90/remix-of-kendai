@@ -32,9 +32,9 @@ export function RoleDashboard(){
 }
 function RoleSelector({userId}:{userId:string}){
  const load=useServerFn(getDashboardRoles),[role,setRole]=useState<DashboardRole|null>(null);
- const q=useQuery({queryKey:["dashboard-roles",userId],queryFn:()=>load({data:{userId}}),retry:false,staleTime:0,refetchOnWindowFocus:true,refetchInterval:60_000,gcTime:0});
+ const q=useQuery({queryKey:["dashboard-roles",userId],queryFn:()=>load({data:{userId}}),retry:false,staleTime:30_000,refetchOnWindowFocus:true,refetchInterval:60_000,gcTime:0});
  if(q.isError)return <main className="management-gate"><p role="alert">Role akun belum dapat diverifikasi.</p><Button variant="outline" onClick={()=>void q.refetch()}>Coba lagi</Button></main>;
- if(q.isPending||q.isFetching)return <main className="management-gate" role="status">Memverifikasi role…</main>;
+ if(q.isPending)return <main className="management-gate" role="status">Memverifikasi role…</main>;
  const roles=workspaceRoles(q.data??[]);const active=role&&roles.includes(role)?role:roles[0];if(!active)return <main className="management-gate"><p role="alert">Akun belum memiliki role yang dapat digunakan. Hubungi pengelola.</p><Button variant="outline" onClick={()=>void q.refetch()}>Periksa ulang</Button></main>;
  return <RolePanels key={active} userId={userId} role={active} roles={roles} onRole={setRole}/>;
 }
@@ -42,7 +42,7 @@ function RolePanels({userId,role,roles,onRole}:{userId:string;role:DashboardRole
  const [menuOpen,setMenuOpen]=useState(false);
  const [panel,setPanel]=useState<Panel>(DASHBOARDS[role].panels[0]),[page,setPage]=useState(0),[lookup,setLookup]=useState(""),[target,setTarget]=useState(""),[income,setIncome]=useState(""),[expense,setExpense]=useState("");
  const load=useServerFn(getDashboardPanel);
- const q=useQuery({queryKey:["dashboard-panel",userId,role,panel,page,target],queryFn:()=>load({data:{userId,role,panel,page,lookup:target}}),retry:false,staleTime:0,refetchOnMount:"always",refetchOnWindowFocus:true,gcTime:0});
+ const q=useQuery({queryKey:["dashboard-panel",userId,role,panel,page,target],queryFn:()=>load({data:{userId,role,panel,page,lookup:target}}),retry:false,staleTime:30_000,refetchOnMount:true,refetchOnWindowFocus:true,gcTime:120_000});
  const d=q.data;
  const scenario=/^\d{1,12}$/.test(income)&&/^\d{1,12}$/.test(expense)?Number(income)-Number(expense):null;
  return <div className="management-layout"><aside className="management-sidebar" aria-label="Navigasi pengelola"><div className="management-sidebar-heading"><div className="management-role-icon"><ShieldCheck className="size-5"/></div><div className="min-w-0"><p className="management-role-title">{DASHBOARDS[role].title}</p><p className="management-role-label">Role: {role}</p></div><Button className="management-mobile-toggle" size="icon" variant="ghost" aria-label={menuOpen?"Tutup navigasi":"Buka navigasi"} aria-expanded={menuOpen} aria-controls="management-nav" onClick={()=>setMenuOpen(v=>!v)}><Menu className="size-4"/></Button></div><div id="management-nav" className="management-nav-content" data-open={menuOpen}>
@@ -50,7 +50,7 @@ function RolePanels({userId,role,roles,onRole}:{userId:string;role:DashboardRole
  <p className="management-nav-label">{role==="user"?"Akun pribadi":"Pengelolaan sistem"}</p><nav className="management-nav" aria-label="Menu sesuai role">{DASHBOARDS[role].panels.map(p=>{const Icon=ICONS[p];return <button type="button" key={p} aria-current={p===panel?"page":undefined} className="management-nav-item" data-active={p===panel} onClick={()=>{setPanel(p);setPage(0);setLookup("");setTarget("");setMenuOpen(false);}}><Icon className="size-4 shrink-0"/><span>{PANEL_NAMES[p]}</span></button>;})}</nav><div className="management-sidebar-footer"><ShieldCheck className="size-4"/><span>Akses berbasis role</span></div></div></aside>
  <main className="management-main"><div className="management-page-heading"><div><p className="management-breadcrumb">{DASHBOARDS[role].title} / {PANEL_NAMES[panel]}</p><h1>{PANEL_NAMES[panel]}</h1><p>{DASHBOARDS[role].description}</p></div><Button variant="outline" size="sm" disabled={q.isFetching} onClick={()=>void q.refetch()}><RefreshCw className="size-3"/>Perbarui</Button></div><section className="min-w-0 space-y-4">
  {panel==="support"&&<form className="flex gap-2" onSubmit={e=>{e.preventDefault();setTarget(lookup.trim());}}><input className="min-w-0 flex-1 rounded border p-2 text-xs" aria-label="UUID akun" maxLength={36} placeholder="UUID akun dari pengguna" value={lookup} onChange={e=>setLookup(e.target.value)}/><Button type="submit" size="sm">Periksa</Button></form>}
- {q.isError?<p role="alert" className="text-sm text-destructive">Data atau izin belum dapat diverifikasi. Periksa masukan dan coba lagi.</p>:q.isPending||q.isFetching?<p role="status" className="text-sm text-muted-foreground">Memuat data dan memverifikasi izin…</p>:!d?.allowed?<p role="alert">Akses ditolak.</p>:<>
+ {q.isError?<p role="alert" className="text-sm text-destructive">Data atau izin belum dapat diverifikasi. Periksa masukan dan coba lagi.</p>:q.isPending?<p role="status" className="text-sm text-muted-foreground">Memuat data dan memverifikasi izin…</p>:!d?.allowed?<p role="alert">Akses ditolak.</p>:<>
  {"metrics" in d&&<Metrics items={d.metrics}/>}
  {d.panel==="overview"&&<Note>Data berasal dari database; jumlah profil bukan jumlah identitas Auth. Nilai — berarti tidak tersedia.</Note>}
  {d.panel==="ai"&&<><Table headers={["Model","Paket","Akses server"]} rows={d.models.map(m=>[m.label,m.tier,m.allowed?"Diizinkan":"Terkunci"])}/><Note>Status model bukan uji koneksi API. Pengaktifan Premium menunggu provider dan entitlement.</Note></>}
