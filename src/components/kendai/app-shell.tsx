@@ -186,10 +186,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <>
             <div className="drawer-scrim" onClick={() => setSidebar(false)} aria-hidden="true" />
             <aside className="sidebar" aria-label="Menu utama">
-              <div className="flex justify-between items-center">
-                <span className="brand-name">
-                  Kend<span>AI</span>
-                </span>
+              <div className="flex justify-between items-center gap-2">
+                <div className="sidebar-brand-row">
+                  <span className="brand-name">
+                    Kend<span>AI</span>
+                  </span>
+                  <button type="button" className="sidebar-credit-chip" title="Sisa kredit percobaan" aria-label={`Sisa kredit percobaan: ${account?.wallet?.trial_credits ?? "belum tersedia"}`} onClick={() => {
+                    setSidebar(false);
+                    if (user) setInfo("billing");
+                    else open("login");
+                  }}>
+                    <Zap className="size-3 shrink-0" aria-hidden="true" />
+                    <span>{account?.wallet?.trial_credits ?? "—"}</span>
+                    <span className="sidebar-credit-unit">Credit</span>
+                  </button>
+                </div>
                 <IconButton label="Tutup menu" onClick={() => setSidebar(false)}>
                   <X />
                 </IconButton>
@@ -258,30 +269,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </p>
                 )}
               </div>
-              <section className="sidebar-credit" aria-label="Kredit percobaan">
-                <div className="sidebar-credit-heading">
-                  <Zap className="size-4 text-primary shrink-0" aria-hidden="true" />
-                  <span>Sisa kredit</span>
-                </div>
-                <div className="sidebar-credit-balance">
-                  <strong>{account?.wallet?.trial_credits ?? "—"}</strong>
-                  <span>kredit percobaan</span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => {
-                    setSidebar(false);
-                    if (user) setInfo("billing");
-                    else open("login");
-                  }}
-                >
-                  <Plus className="size-3" aria-hidden="true" />
-                  {user ? "Top up kredit" : "Masuk untuk melihat kredit"}
-                </Button>
-              </section>
               <div className="flex flex-col gap-2 border-t pt-3">
                 <Button
                   variant="ghost"

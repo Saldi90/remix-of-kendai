@@ -1062,3 +1062,11 @@
 .agent-tile:hover, .agent-tile:focus-within { border-color: color-mix(in oklch, var(--tone) 70%, var(--border)); box-shadow: 0 0 18px color-mix(in oklch, var(--tone) 14%, transparent); }
 .agent-tile .module-link:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
 @media (max-width: 700px) { .agent-tile { padding-bottom: 42px; } .agent-card-action { left: 14px; } }
+
+/* Compact trial balance next to the sidebar wordmark; the primary header stays unchanged. */
+.sidebar-brand-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.sidebar-brand-row .brand-name { flex-shrink: 0; }
+.sidebar-credit-chip { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 4px 6px; border: 1px solid color-mix(in oklch, var(--primary) 32%, var(--border)); background: color-mix(in oklch, var(--primary) 8%, var(--background)); color: var(--primary); border-radius: 6px; font-size: 10px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.sidebar-credit-chip:hover { border-color: var(--primary); }
+.sidebar-credit-chip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.sidebar-credit-unit { font-size: 9px; font-weight: 400; color: var(--muted-foreground); }
