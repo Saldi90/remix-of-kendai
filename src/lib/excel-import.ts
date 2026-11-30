@@ -80,13 +80,15 @@ export async function openExcel(file:File):Promise<ExcelWorkbook>{
  const shared=await read("xl/sharedStrings.xml",true);
  const strings=shared?elements(shared,NS,"si").map(si=>elements(si,NS,"t").map(t=>t.textContent??"").join("")):[];
  if(strings.length>500000)throw Error("Terlalu banyak shared strings.");
+ // Cap expanded strings as well as compressed/XML bytes (shared strings may repeat many times).
+ let expandedBudget=8_000_000;
  const parsed=new Map<number,{data:Dataset;formulas:number;errors:number}>();
  async function readSheet(index:number){
   if(!Number.isInteger(index)||!sheets[index])throw Error("Worksheet tidak ditemukan.");
   const existing=parsed.get(index);if(existing)return existing;
   const doc=await read(sheets[index].path);if(!doc)throw Error("Worksheet tidak ditemukan.");
   const table=elements(doc,NS,"sheetData")[0];if(!table)throw Error("Worksheet kosong.");
-  const records:string[][]=[];let formulas=0,errors=0,maxCol=0,previousRow=0;
+  const records:string[][]=[];let formulas=0,errors=0,maxCol=0,previousRow=0,expanded=0;
   for(const row of Array.from(table.children).filter(e=>e.namespaceURI===NS&&e.localName==="row")){
    const r=Number(row.getAttribute("r")??previousRow+1);
    if(!Number.isInteger(r)||r<=previousRow||r>10001)throw Error("Worksheet maksimal 10.000 baris data, dengan header di baris pertama.");
@@ -101,7 +103,8 @@ export async function openExcel(file:File):Promise<ExcelWorkbook>{
     else if(type==="s"){const raw=direct(c,"v")?.textContent??"";if(!/^\d+$/.test(raw)||strings[Number(raw)]===undefined)throw Error("Shared string tidak valid.");value=strings[Number(raw)];}
     else if(["n","str","b","d"].includes(type))value=direct(c,"v")?.textContent??"";
     else throw Error("Jenis sel tidak didukung.");
-    if(value.length>10000)throw Error("Sel terlalu panjang.");
+    expanded+=value.length;
+    if(value.length>10000||expanded>2_000_000||expanded>expandedBudget)throw Error("Isi worksheet terlalu besar setelah dibaca.");
     values[col]=value;if(value.trim())maxCol=Math.max(maxCol,col+1);
    }
    if(r===1||values.some(v=>v?.trim())||Array.from(row.children).some(c=>!!direct(c,"f")||c.getAttribute("t")==="e"))records[r-1]=values;
@@ -110,7 +113,7 @@ export async function openExcel(file:File):Promise<ExcelWorkbook>{
   if(!headers.length||headers.some(v=>!v)||new Set(headers).size!==headers.length)throw Error("Header baris pertama wajib unik dan terisi untuk semua kolom data.");
   const rows=records.slice(1).filter(Boolean).map(row=>Array.from({length:headers.length},(_,i)=>row[i]??""));
   if(!rows.length)throw Error("Worksheet tidak memiliki data.");
-  const result={data:{headers,rows},formulas,errors};parsed.set(index,result);return result;
+  const result={data:{headers,rows},formulas,errors};expandedBudget-=expanded;parsed.set(index,result);return result;
  }
  return {sheets,readSheet};
 }
