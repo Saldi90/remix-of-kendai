@@ -15,9 +15,9 @@ export const CHAT_MODELS = [
   { id: "deepseek/deepseek-chat", label: "DeepSeek Chat", tier: "Premium" },
   { id: "deepseek/deepseek-reasoner", label: "DeepSeek Reasoner", tier: "Premium" },
   { id: "xai/grok", label: "Grok", tier: "Premium" },
-  { id: "alibaba/qwen", label: "Qwen", tier: "Premium" },
-  { id: "meta/llama", label: "Llama", tier: "Premium" },
-  { id: "mistral/mistral-large", label: "Mistral Large", tier: "Premium" },
+  { id: "moonshot/kimi", label: "Kimi · Moonshot AI", tier: "Premium" },
+  { id: "microsoft/phi", label: "Phi · Microsoft", tier: "Premium" },
+  { id: "zai/glm", label: "GLM · Z.ai", tier: "Premium" },
   { id: "perplexity/sonar", label: "Perplexity Sonar", tier: "Premium" },
 ] as const;
 export function canUseChatModel(model: string): boolean {
