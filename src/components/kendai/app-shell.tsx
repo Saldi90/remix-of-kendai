@@ -135,7 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   AI Chat
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void navigate({ to: "/modules" })}>
-                  AI Module Store
+                  AI Agent Store
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -216,7 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <nav>
                   {[
                     { to: "/" as const, label: "AI Chat", icon: MessageSquare },
-                    { to: "/modules" as const, label: "AI Module Store", icon: Grid2X2 },
+                    { to: "/modules" as const, label: "AI Agent Store", icon: Grid2X2 },
                     { to: "/history" as const, label: "Riwayat percakapan", icon: History },
                   ]
                     .filter((n) => n.label.toLowerCase().includes(search.toLowerCase()))

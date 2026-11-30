@@ -1,46 +1,40 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, MessageSquare } from "lucide-react";
-import { modules, metadata } from "@/lib/kendai";
+import { ArrowLeft, Bot, MessageSquare } from "lucide-react";
+import { modules, metadata, availableAgent, agentCardStatus } from "@/lib/kendai";
 import { Button } from "@/components/ui/button";
 import { ResearchWorkspace } from "@/components/kendai/research-workspace";
 export const Route = createFileRoute("/modules/$module")({
   head: ({ params }) => {
-    const m = modules.find((m) => m.id === params.module);
-    return metadata(m?.name ?? "Modul KendAI", m?.description ?? "Ruang modul akademik KendAI.");
+    const m = modules.find(m => m.id === params.module);
+    return metadata(m?.name ?? "Agent KendAI", m?.description ?? "Ruang kerja agent akademik KendAI.");
   },
   component: Module,
 });
 function Module() {
   const { module } = Route.useParams();
-  const m = modules.find((m) => m.id === module);
+  const m = modules.find(m => m.id === module);
+  const agent = availableAgent(module);
   return (
     <main className="workspace">
-      <Button asChild variant="ghost">
-        <Link to="/modules">
-          <ArrowLeft />
-          Semua modul
-        </Link>
-      </Button>
+      <Button asChild variant="ghost"><Link to="/modules"><ArrowLeft /> Semua agent</Link></Button>
       <section className="page-heading">
-        <span className="welcome-eyebrow">{module === "research" ? "ACADEMIC RESEARCH · METADATA" : "COMING SOON"}</span>
-        <h1>{m?.name ?? "Modul tidak ditemukan"}</h1>
-        <p>{m?.subtitle ?? "Silakan pilih modul di AI Module Store."}</p>
-        <p>{m?.description}</p>
+        <span className="welcome-eyebrow">{m ? agentCardStatus(m.id) : "KendAI Agent Store"}</span>
+        <h1>{m?.name ?? "Agent tidak ditemukan"}</h1><p>{m?.subtitle ?? "Silakan pilih agent di AI Agent Store."}</p><p>{m?.description}</p>
       </section>
-      {module === "research" ? <ResearchWorkspace /> : m && (
+      {agent ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3 mb-6">
+            <Button asChild><Link to="/" search={{ agent }}><Bot className="size-4" /> Buka agent</Link></Button>
+            <p className="text-xs text-muted-foreground">GPT-4o Free · sesuai kuota sesi · hasil perlu ditinjau.</p>
+          </div>
+          {module === "research" && <ResearchWorkspace />}
+        </>
+      ) : m ? (
         <div className="border-t pt-6 max-w-xl space-y-5">
-          <p className="text-sm text-muted-foreground leading-7">
-            Modul ini belum diaktifkan. Tidak ada proses generasi atau pemotongan kredit yang
-            dijalankan.
-          </p>
-          <Button asChild>
-            <Link to="/">
-              <MessageSquare />
-              Buka AI Chat
-            </Link>
-          </Button>
+          <p className="text-sm text-muted-foreground leading-7">Agent ini masih dalam pengembangan. Belum ada eksekusi khusus atau pemotongan kredit.</p>
+          <Button asChild><Link to="/" search={{ agent: undefined }}><MessageSquare /> Buka ruang kerja</Link></Button>
         </div>
-      )}
+      ) : null}
     </main>
   );
 }

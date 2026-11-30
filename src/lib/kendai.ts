@@ -2,11 +2,12 @@ import { z } from "zod";
 import { FREE_CHAT_MODEL } from "./chat-models";
 import { MAX_DOCUMENT_BASE64, validChatDocument } from "./chat-documents";
 import { AGENT_MODES } from "./agent-orchestrator";
-import { GraduationCap, BookOpen, Search, Presentation, Layers3, Palette } from "lucide-react";
+import { GraduationCap, BookOpen, Search, Presentation, Layers3, Palette, BarChart3, BrainCircuit } from "lucide-react";
+import type { Specialist } from "./agent-orchestrator";
 export const modules = [
   {
     id: "academic",
-    name: "KendAI Academic",
+    name: "Academic Agent",
     subtitle: "Dari ide hingga karya ilmiah.",
     description: "Skripsi, tesis, disertasi & proposal penelitian.",
     icon: GraduationCap,
@@ -16,7 +17,7 @@ export const modules = [
   },
   {
     id: "journal",
-    name: "KendAI Journal",
+    name: "Journal Agent",
     subtitle: "Publikasi dengan perspektif baru.",
     description: "Draf artikel, review & persiapan manuskrip.",
     icon: BookOpen,
@@ -26,7 +27,7 @@ export const modules = [
   },
   {
     id: "research",
-    name: "Deep Research",
+    name: "Research Agent",
     subtitle: "Temukan dasar bagi ide Anda.",
     description: "Pencarian literatur Crossref/OpenAlex, DOI & matriks penelitian.",
     icon: Search,
@@ -36,7 +37,7 @@ export const modules = [
   },
   {
     id: "teaching",
-    name: "KendAI Teaching",
+    name: "Teaching Agent",
     subtitle: "Mengajar lebih bermakna.",
     description: "RPS OBE, modul ajar & materi pembelajaran.",
     icon: Layers3,
@@ -46,9 +47,9 @@ export const modules = [
   },
   {
     id: "slides",
-    name: "KendAI Slides",
+    name: "Slides Agent",
     subtitle: "Ide hebat, presentasi memikat.",
-    description: "Presentasi akademik & PowerPoint editable.",
+    description: "Storyboard, outline slide & catatan penyaji.",
     icon: Presentation,
     tone: "amber",
     category: "Kreatif",
@@ -56,7 +57,7 @@ export const modules = [
   },
   {
     id: "studio",
-    name: "Creative Studio",
+    name: "Creative Agent",
     subtitle: "Berikan bentuk pada imajinasi.",
     description: "Ilustrasi, infografis & visual pendidikan.",
     icon: Palette,
@@ -64,7 +65,15 @@ export const modules = [
     category: "Kreatif",
     prompt: "Bantu saya menyusun konsep infografis pendidikan.",
   },
+  { id: "data", name: "Data Agent", subtitle: "Temukan makna dalam data.", description: "Analisis statistik, tabel & visualisasi data.", icon: BarChart3, tone: "cyan", category: "Analitik", prompt: "Bantu saya merancang analisis data penelitian." },
+  { id: "personal", name: "Personal Agent", subtitle: "Kelola tugas akademik Anda.", description: "Manajemen tugas, memori & produktivitas.", icon: BrainCircuit, tone: "blue", category: "Produktivitas", prompt: "Bantu saya merencanakan pekerjaan akademik." },
 ];
+export function availableAgent(id: string): Specialist | undefined {
+  return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" ? id : undefined;
+}
+export function agentCardStatus(id: string): string {
+  return id === "research" ? "RISET" : id === "slides" ? "OUTLINE" : availableAgent(id) ? "DRAF" : "COMING SOON";
+}
 export const chatSchema = z.object({
   model: z.string().min(1).max(100).default(FREE_CHAT_MODEL),
   conversationId: z.string().uuid().optional(),

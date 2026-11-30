@@ -58,11 +58,11 @@ import { FreeSessionMeter } from "./free-session-meter";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import logo from "@/assets/kendai-anoa.png.asset.json";
-export function ChatWorkspace({ id }: { id?: string }) {
+export function ChatWorkspace({ id, initialMode = "auto" }: { id?: string; initialMode?: AgentMode }) {
   const { user } = useAccount();
-  return <ChatWorkspaceView key={`${user?.id ?? "guest"}:${id ?? "new"}`} id={id} />;
+  return <ChatWorkspaceView key={`${user?.id ?? "guest"}:${id ?? "new"}:${initialMode}`} id={id} initialMode={initialMode} />;
 }
-function ChatWorkspaceView({ id }: { id?: string }) {
+function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: AgentMode }) {
   const { user, account } = useAccount();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -74,7 +74,7 @@ function ChatWorkspaceView({ id }: { id?: string }) {
   });
   const [auth, setAuth] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [agentMode, setAgentMode] = useState<AgentMode>("auto");
+  const [agentMode, setAgentMode] = useState<AgentMode>(initialMode);
   const [activeAgent, setActiveAgent] = useState<Specialist | null>(null);
   const [agentPlan, setAgentPlan] = useState<string[]>([]);
   const [planFallback, setPlanFallback] = useState(false);
@@ -548,12 +548,12 @@ function ChatWorkspaceView({ id }: { id?: string }) {
           <section>
             <div className="section-heading">
               <div>
-                <h2>Jelajahi kemungkinan baru</h2>
-                <p>Ruang khusus untuk setiap langkah perjalanan akademik Anda.</p>
+                <h2>Jelajahi AI Agent KendAI</h2>
+                <p>Tim agent spesialis untuk setiap langkah perjalanan akademik Anda.</p>
               </div>
               <Button asChild variant="link" className="text-[11px] px-0">
                 <Link to="/modules">
-                  Semua modul
+                  Semua agent
                   <ArrowRight className="size-3" />
                 </Link>
               </Button>

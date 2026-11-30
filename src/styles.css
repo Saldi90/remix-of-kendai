@@ -1052,3 +1052,13 @@
 .kendai-agent-panel .field input { width: 100%; }
 .kendai-agent-progress { display: flex; gap: 8px; align-items: center; margin: 14px 0 8px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--secondary); font-size: 11px; color: var(--muted-foreground); }
 .kendai-agent-progress + .kendai-composer { margin-top: 0; }
+
+/* Agent Store: reuse compact responsive grid. */
+.agent-tile { padding-bottom: 42px; }
+.agent-card-bot { color: var(--tone); }
+.agent-card-action { position: absolute; bottom: 17px; left: 18px; font-size: 10px; color: var(--muted-foreground); }
+.agent-tile[data-available="true"] .agent-card-action { color: var(--tone); }
+.agent-tile[data-available="true"] .module-badge { border-color: color-mix(in oklch, var(--tone) 45%, var(--border)); color: var(--tone); }
+.agent-tile:hover, .agent-tile:focus-within { border-color: color-mix(in oklch, var(--tone) 70%, var(--border)); box-shadow: 0 0 18px color-mix(in oklch, var(--tone) 14%, transparent); }
+.agent-tile .module-link:focus-visible { outline: 2px solid var(--tone); outline-offset: 2px; }
+@media (max-width: 700px) { .agent-tile { padding-bottom: 42px; } .agent-card-action { left: 14px; } }

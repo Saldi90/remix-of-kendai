@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Grid2X2, Search } from "lucide-react";
+import { Grid2X2 } from "lucide-react";
 import { ModuleGrid } from "@/components/kendai/module-grid";
 import { metadata } from "@/lib/kendai";
 export const Route = createFileRoute("/modules/")({
   head: () =>
     metadata(
-      "AI Module Store",
-      "Jelajahi modul riset, penulisan ilmiah, pendidikan, presentasi, dan kreativitas KendAI.",
+      "AI Agent Store",
+      "Jelajahi agent riset, penulisan ilmiah, pendidikan, presentasi, dan kreativitas KendAI.",
     ),
   component: Modules,
 });
@@ -21,21 +21,21 @@ function Modules() {
           KendAI Ecosystem
         </span>
         <h1>
-          AI Module Store<span className="text-primary">.</span>
+          AI Agent Store<span className="text-primary">.</span>
         </h1>
-        <p>Temukan ruang bagi ide, riset, dan karya Anda.</p>
+        <p>Pilih agent spesialis untuk pekerjaan akademik Anda.</p>
       </div>
       <label className="field mb-6">
-        <span className="sr-only">Cari modul</span>
+        <span className="sr-only">Cari agent</span>
         <input
-          placeholder="Cari modul, kategori, atau kebutuhan Anda…"
+          placeholder="Cari agent, kategori, atau kebutuhan Anda…"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
       </label>
       <ModuleGrid filter={filter} />
       <p className="composer-note mt-7">
-        Deep Research menyediakan pencarian metadata Crossref dan OpenAlex (memerlukan konfigurasi API). Modul khusus lainnya masih dalam pengembangan.
+        Research Agent menyediakan metadata Crossref dan OpenAlex (API key diperlukan untuk OpenAlex). Agent draf dan outline menggunakan GPT-4o sesuai kuota. Agent Coming Soon belum dapat menjalankan tugas khusus.
       </p>
     </main>
   );

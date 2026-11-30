@@ -1,34 +1,33 @@
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Bot } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { modules } from "@/lib/kendai";
+import { modules, availableAgent, agentCardStatus } from "@/lib/kendai";
 export function ModuleGrid({ filter = "" }: { filter?: string }) {
+  const items = modules.filter(m => (m.name + " " + m.description + " " + m.category).toLowerCase().includes(filter.toLowerCase()));
   return (
     <div className="module-grid">
-      {modules
-        .filter((m) =>
-          (m.name + " " + m.description + " " + m.category)
-            .toLowerCase()
-            .includes(filter.toLowerCase()),
-        )
-        .map((m) => (
-          <article className="module-tile" data-tone={m.tone} key={m.id}>
+      {!items.length && <p className="text-sm text-muted-foreground col-span-full">Tidak ada agent yang cocok.</p>}
+      {items.map(m => {
+        const agent = availableAgent(m.id);
+        return (
+          <article className="module-tile agent-tile" data-tone={m.tone} data-available={!!agent} key={m.id}>
             <div className="module-top">
-              <span className="module-icon">
-                <m.icon className="size-4" />
-              </span>
-              <span className="module-badge">{m.id === "research" ? "RESEARCH" : "COMING SOON"}</span>
+              <span className="module-icon"><m.icon className="size-4" /></span>
+              <div className="flex items-center gap-1">
+                <Bot className="size-3 agent-card-bot" aria-hidden="true" />
+                <span className="module-badge">{agentCardStatus(m.id)}</span>
+              </div>
             </div>
-            <h3>{m.name}</h3>
-            <p>{m.description}</p>
-            <ArrowUpRight className="module-arrow size-4" />
-            <Link
-              to="/modules/$module"
-              params={{ module: m.id }}
-              className="module-link"
-              aria-label={`Lihat ${m.name}`}
-            />
+            <h3>{m.name}</h3><p>{m.description}</p>
+            <span className="agent-card-action">{agent ? m.id === "research" ? "Buka riset" : "Buka agent" : "Lihat rencana"}</span>
+            <ArrowUpRight className="module-arrow size-4" aria-hidden="true" />
+            {agent && m.id !== "research" ? (
+              <Link to="/" search={{ agent }} className="module-link" aria-label={`Buka ${m.name}`} />
+            ) : (
+              <Link to="/modules/$module" params={{ module: m.id }} className="module-link" aria-label={`Lihat ${m.name}`} />
+            )}
           </article>
-        ))}
+        );
+      })}
     </div>
   );
 }

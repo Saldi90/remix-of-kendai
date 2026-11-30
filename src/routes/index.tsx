@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ChatWorkspace } from "@/components/kendai/chat-workspace";
-import { metadata } from "@/lib/kendai";
+import { metadata, availableAgent } from "@/lib/kendai";
+import type { Specialist } from "@/lib/agent-orchestrator";
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>): { agent?: Specialist } => ({ agent: typeof search.agent === "string" ? availableAgent(search.agent) : undefined }),
   head: () =>
     metadata(
       "Ruang Kerja Akademik",
@@ -10,5 +12,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 function Index() {
-  return <ChatWorkspace />;
+  const { agent } = Route.useSearch();
+  return <ChatWorkspace initialMode={agent ?? "auto"} />;
 }
