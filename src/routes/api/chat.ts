@@ -42,6 +42,9 @@ export const Route = createFileRoute("/api/chat")({
             { error: "Sesi Anda berakhir. Silakan masuk kembali." },
             { status: 401 },
           );
+        // Maintenance gate is checked after authentication and before claim or provider execution.
+        if (process.env["KENDAI_CHAT_PAUSED"] === "true")
+          return Response.json({code:"CHAT_MAINTENANCE",error:"KendAI sedang dalam pemeliharaan. Silakan coba lagi nanti. Kredit Anda tidak berkurang."},{status:503});
         let body: unknown;
         try {
           body = await readBoundedJson(request, MAX_DOCUMENT_BASE64 + 100_000);

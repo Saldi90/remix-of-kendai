@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Search,
   Library,
+  Code2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -181,6 +182,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                     Profil akademik
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => open("settings")}>Preferensi</DropdownMenuItem>
+                  {account?.isDeveloper && <DropdownMenuItem onClick={()=>void navigate({to:"/modules/$module",params:{module:"developer"}})}>Developer Console</DropdownMenuItem>}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => void logout()}>Keluar</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -248,6 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       </Link>
                     ))}
                   {("perpustakaan dokumen".includes(search.toLowerCase())) && <Link to="/modules/$module" params={{module:"knowledge"}} onClick={()=>setSidebar(false)}><Library className="size-4"/>Perpustakaan dokumen</Link>}
+                  {account?.isDeveloper && "developer console".includes(search.toLowerCase()) && <Link to="/modules/$module" params={{module:"developer"}} onClick={()=>setSidebar(false)}><Code2 className="size-4"/>Developer Console</Link>}
                   {account?.isAdmin && (
                     <Link to="/admin" onClick={() => setSidebar(false)}>
                       <ShieldCheck className="size-4" />

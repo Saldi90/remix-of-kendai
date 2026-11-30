@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { profileSchema } from "./kendai";
 import { z } from "zod";
+import { canViewDeveloper } from "./developer-policy";
 export const getAccount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -14,7 +15,8 @@ export const getAccount = createServerFn({ method: "GET" })
     return {
       profile: profile.data,
       wallet: wallet.data,
-      isAdmin: roles.data?.some((r) => r.role === "admin" || r.role === "owner") ?? false,
+      isAdmin: !roles.error && (roles.data?.some((r) => r.role === "admin" || r.role === "owner") ?? false),
+      isDeveloper: !roles.error && canViewDeveloper(roles.data?.map(r=>r.role)??[]),
     };
   });
 export const saveProfile = createServerFn({ method: "POST" })
