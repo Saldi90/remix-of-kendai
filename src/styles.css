@@ -1047,3 +1047,8 @@
 .research-result { border-left: 2px solid var(--primary); }
 .research-panel .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media(max-width: 500px) { .research-panel, .research-result { padding: 13px; } }
+
+.kendai-agent-panel { padding: 10px 12px; border-bottom: 1px solid var(--border); gap: 7px; }
+.kendai-agent-panel .field input { width: 100%; }
+.kendai-agent-progress { display: flex; gap: 8px; align-items: center; margin: 14px 0 8px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--secondary); font-size: 11px; color: var(--muted-foreground); }
+.kendai-agent-progress + .kendai-composer { margin-top: 0; }
