@@ -18,9 +18,9 @@ export function ModuleGrid({ filter = "" }: { filter?: string }) {
               </div>
             </div>
             <h3>{m.name}</h3><p>{m.description}</p>
-            <span className="agent-card-action">{m.id === "data" ? "Buka analisis" : agent ? m.id === "research" ? "Buka riset" : "Buka agent" : "Lihat rencana"}</span>
+            <span className="agent-card-action">{m.id === "data" ? "Buka analisis" : agent ? m.id === "research" ? "Buka riset" : m.id === "studio" ? "Buka editor" : m.id === "personal" ? "Buka proyek" : "Buka agent" : "Lihat rencana"}</span>
             <ArrowUpRight className="module-arrow size-4" aria-hidden="true" />
-            {agent && m.id !== "research" ? (
+            {agent && !["research","studio","personal"].includes(m.id) ? (
               <Link to="/" search={{ agent }} className="module-link" aria-label={`Buka ${m.name}`} />
             ) : (
               <Link to="/modules/$module" params={{ module: m.id }} className="module-link" aria-label={`Lihat ${m.name}`} />

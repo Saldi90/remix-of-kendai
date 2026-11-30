@@ -59,20 +59,20 @@ export const modules = [
     id: "studio",
     name: "Creative Agent",
     subtitle: "Berikan bentuk pada imajinasi.",
-    description: "Brief ilustrasi, naskah poster, infografis & visual pendidikan.",
+    description: "Poster dan infografis editable, desain lokal & brief ilustrasi.",
     icon: Palette,
     tone: "violet",
     category: "Kreatif",
     prompt: "Bantu saya menyusun konsep infografis pendidikan.",
   },
   { id: "data", name: "Data Agent", subtitle: "Temukan makna dalam data.", description: "Statistik, reliabilitas, ANOVA, uji nonparametrik & matriks korelasi.", icon: BarChart3, tone: "cyan", category: "Analitik", prompt: "Bantu saya merancang analisis data penelitian." },
-  { id: "personal", name: "Personal Agent", subtitle: "Kelola tugas akademik Anda.", description: "Manajemen tugas, memori & produktivitas.", icon: BrainCircuit, tone: "blue", category: "Produktivitas", prompt: "Bantu saya merencanakan pekerjaan akademik." },
+  { id: "personal", name: "Personal Agent", subtitle: "Kelola tugas akademik Anda.", description: "Perencanaan akademik, checklist proyek, tenggat & progres.", icon: BrainCircuit, tone: "blue", category: "Produktivitas", prompt: "Bantu saya merencanakan pekerjaan akademik." },
 ];
 export function availableAgent(id: string): Specialist | undefined {
-  return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" || id === "studio" ? id : undefined;
+  return id === "research" || id === "academic" || id === "journal" || id === "teaching" || id === "slides" || id === "studio" || id === "personal" ? id : undefined;
 }
 export function agentCardStatus(id: string): string {
-  return id === "data" ? "ANALISIS" : id === "research" ? "RISET" : id === "slides" ? "PPTX" : availableAgent(id) ? "DRAF" : "COMING SOON";
+  return id === "studio" ? "VISUAL" : id === "personal" ? "PROYEK" : id === "data" ? "ANALISIS" : id === "research" ? "RISET" : id === "slides" ? "PPTX" : availableAgent(id) ? "DRAF" : "COMING SOON";
 }
 export const chatSchema = z.object({
   model: z.string().min(1).max(100).default(FREE_CHAT_MODEL),

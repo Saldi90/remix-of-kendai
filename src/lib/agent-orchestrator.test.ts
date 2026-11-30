@@ -11,6 +11,8 @@ describe("multi-agent orchestration",()=>{
     expect(resolveAgent("auto","Susun proposal tesis")).toBe("academic");
     expect(resolveAgent("auto","Buat infografis pendidikan")).toBe("studio");
     expect(resolveAgent("studio","Poster akademik")).toBe("studio");
+    expect(resolveAgent("auto","Buat jadwal penelitian")).toBe("personal");
+    expect(resolveAgent("personal","Buat RPS")).toBe("personal");
   });
   it("bounds plans and uses a deterministic fallback",()=>{
     expect(normalizeTaskPlan(["one","one"],"teaching")).toEqual(AGENTS.teaching.sections);

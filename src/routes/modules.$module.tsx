@@ -4,6 +4,8 @@ import { modules, metadata, availableAgent, agentCardStatus } from "@/lib/kendai
 import { Button } from "@/components/ui/button";
 import { ResearchWorkspace } from "@/components/kendai/research-workspace";
 import { DataWorkspace } from "@/components/kendai/data-workspace";
+import { CreativeWorkspace } from "@/components/kendai/creative-workspace";
+import { ProjectWorkspace } from "@/components/kendai/project-workspace";
 export const Route = createFileRoute("/modules/$module")({
   head: ({ params }) => {
     const m = modules.find(m => m.id === params.module);
@@ -29,6 +31,8 @@ function Module() {
             <p className="text-xs text-muted-foreground">GPT-4o Free · 1 kredit per permintaan tercatat · hasil perlu ditinjau.</p>
           </div>
           {module === "research" && <ResearchWorkspace />}
+          {module === "studio" && <CreativeWorkspace />}
+          {module === "personal" && <ProjectWorkspace />}
         </>
       ) : m ? (
         <div className="border-t pt-6 max-w-xl space-y-5">

@@ -27,6 +27,11 @@ export const AGENT_STARTERS: Record<Exclude<Specialist,"slides">,Starter[]> = {
   {name:"Research Gap",description:"Arah penelitian potensial",sections:["Tema","Pertanyaan","Bukti diperlukan"],prompt:"Identifikasi kandidat research gap berdasarkan metadata yang ditemukan. Nyatakan bukti teks lengkap yang dibutuhkan sebelum mengklaim gap."},
   {name:"Research Matrix",description:"Rencana telaah artikel",sections:["Referensi","Metode","Bukti"],prompt:"Buat rancangan matriks telaah literatur berdasarkan metadata yang tersedia, dengan kolom metode, hasil, keterbatasan dan bukti yang belum diketahui tetap kosong."},
  ],
+ personal: [
+  {name:"Rencana Skripsi",description:"Tahapan dan tenggat",sections:["Target","Tugas","Evaluasi"],prompt:"Susun rencana tugas skripsi dari tahap saya saat ini. Gunakan tenggat usulan hanya jika saya memberikan target waktu."},
+  {name:"Jadwal Penelitian",description:"Milestone proyek",sections:["Persiapan","Pengumpulan","Analisis"],prompt:"Buat checklist proyek penelitian, prioritas, dependensi dan jadwal sesuai tenggat yang saya berikan."},
+  {name:"Produktivitas Mingguan",description:"Rencana kerja akademik",sections:["Prioritas","Aktivitas","Review"],prompt:"Bantu saya merancang agenda akademik mingguan berdasarkan tugas dan waktu yang tersedia."},
+ ],
  studio: [
   {name:"Poster Akademik",description:"Naskah dan hierarki poster",sections:["Judul","Pesan utama","Komposisi"],prompt:"Rancang naskah dan brief desain poster akademik berdasarkan topik saya. Jangan mengarang hasil atau sumber."},
   {name:"Infografis Pendidikan",description:"Alur informasi visual",sections:["Konsep","Poin utama","Visual"],prompt:"Susun konsep infografis pendidikan dengan pesan ringkas, struktur visual, palet, dan prompt ilustrasi. Gunakan data statistik hanya jika saya memberikannya."},

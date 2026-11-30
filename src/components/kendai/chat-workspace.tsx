@@ -21,6 +21,8 @@ import {
   X,
   Bot,
   Presentation,
+  Palette,
+  CalendarDays,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -28,6 +30,10 @@ import { CHAT_MODELS, FREE_CHAT_MODEL } from "@/lib/chat-models";
 import { downloadWordDocument } from "@/lib/word-export";
 import { extractSlides, type SlideDraft } from "@/lib/powerpoint-export";
 import { SlideExportDialog } from "./slide-export-dialog";
+import { CreativeWorkspace } from "./creative-workspace";
+import { ProjectWorkspace } from "./project-workspace";
+import { parseVisualDraft,type VisualDraft } from "@/lib/creative-visual";
+import { parseProjectPlan,type Project } from "@/lib/project-plan";
 import type { PptThemeId } from "@/lib/agent-templates";
 import { AgentTemplateGallery } from "./agent-template-gallery";
 import { AGENT_STAGES, type AgentStage } from "@/lib/research-agent";
@@ -90,6 +96,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
   const [prompt, setPrompt] = useState("");
   const [agentMode, setAgentMode] = useState<AgentMode>(initialMode);
   const [pptTheme, setPptTheme] = useState<PptThemeId>("kendai");
+  const [visualDraft,setVisualDraft]=useState<VisualDraft|null>(null);
+  const [projectDraft,setProjectDraft]=useState<Project|null>(null);
   const [exportSlides, setExportSlides] = useState<{slides:SlideDraft[];userTask:string} | null>(null);
   const [activeAgent, setActiveAgent] = useState<Specialist | null>(null);
   const [agentPlan, setAgentPlan] = useState<string[]>([]);
@@ -390,6 +398,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
                       try { downloadWordDocument(m.parts.filter(p => p.type === "text").map(p => p.text).join("")); }
                       catch { toast.error("Dokumen belum dapat dibuat."); }
                     }}><FileText className="size-3" /></MessageAction>
+                    {parseVisualDraft(m.parts.filter(p=>p.type==="text").map(p=>p.text).join(""))&&<MessageAction tooltip="Buka editor visual" onClick={()=>setVisualDraft(parseVisualDraft(m.parts.filter(p=>p.type==="text").map(p=>p.text).join("")))}><Palette className="size-3"/></MessageAction>}
+                    {parseProjectPlan(m.parts.filter(p=>p.type==="text").map(p=>p.text).join(""))&&<MessageAction tooltip="Buka perencana proyek" onClick={()=>setProjectDraft(parseProjectPlan(m.parts.filter(p=>p.type==="text").map(p=>p.text).join("")))}><CalendarDays className="size-3"/></MessageAction>}
                     {extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")).length > 0 && <MessageAction tooltip="Unduh presentasi PowerPoint (.pptx)" onClick={() => {
                       const task = messages.slice(0,messageIndex).reverse().find(previous=>previous.role==="user");
                       setExportSlides({slides:extractSlides(m.parts.filter(p => p.type === "text").map(p => p.text).join("")),userTask:task?.parts.filter(p=>p.type==="text").map(p=>p.text).join("")??""});
@@ -619,6 +629,8 @@ function ChatWorkspaceView({ id, initialMode }: { id?: string; initialMode: Agen
           <Button type="button" onClick={() => { setAttachmentNotice(false); documentInput.current?.click(); }}>Setuju dan pilih dokumen</Button>
         </DialogContent>
       </Dialog>
+      {visualDraft&&<Dialog open onOpenChange={open=>{if(!open)setVisualDraft(null);}}><DialogContent className="w-[min(95vw,960px)] sm:max-w-[960px] max-h-[90vh] overflow-y-auto"><DialogTitle>Editor visual KendAI</DialogTitle><DialogDescription>Sunting dan ekspor desain dari draf AI. Perubahan tidak tersimpan ke chat.</DialogDescription><CreativeWorkspace initial={visualDraft}/></DialogContent></Dialog>}
+      {projectDraft&&<Dialog open onOpenChange={open=>{if(!open)setProjectDraft(null);}}><DialogContent className="w-[min(95vw,800px)] sm:max-w-[800px] max-h-[90vh] overflow-y-auto"><DialogTitle>Perencana proyek KendAI</DialogTitle><DialogDescription>Tinjau jadwal usulan dan simpan proyek sebelum menutup editor.</DialogDescription><ProjectWorkspace initial={projectDraft}/></DialogContent></Dialog>}
       {exportSlides && <SlideExportDialog slides={exportSlides.slides} userTask={exportSlides.userTask} theme={pptTheme} onClose={()=>setExportSlides(null)} />}
       <AccountDialog open={auth} onOpenChange={setAuth} />
     </main>
